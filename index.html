@@ -135,6 +135,11 @@ main{padding:12px 14px 24px;}
 .part h4{margin:0 0 8px; font-size:14px; color:var(--accent);}
 .day .pt{font-size:14px; margin-top:4px;}
 .day .pt b{font-weight:600;}
+.chips{display:flex; flex-wrap:wrap; gap:8px;}
+.field .chip{display:flex; align-items:center; gap:6px; margin:0; color:var(--text); padding:7px 12px 7px 9px; border:1px solid var(--line); border-radius:20px; background:var(--surface); font-size:15px; cursor:pointer;}
+.field .chip input{width:20px; height:20px; margin:0; accent-color:var(--green);}
+.field .chip:has(input:checked){border-color:var(--green); background:var(--green-soft);}
+.copyhint{background:var(--green-soft); color:var(--green); border-radius:10px; padding:10px 12px; font-size:14px; margin-bottom:12px;}
 .filein{position:absolute; top:0; left:0; opacity:0; width:1px; height:1px;}
 </style>
 </head>
@@ -743,8 +748,8 @@ function fieldHtml(f, v){
     const ps = S.settings.persons;
     if (!ps.length) return '<div class="hint">Betrag gilt für alle. Reisende unter ⚙︎ erfassen, um Beträge aufzuteilen.</div>';
     const w = editing && editing.item ? (whoOf(editing.item) || ps) : ps;
-    return '<div class="field"><label>' + esc(f.l) + '</label><div class="list" style="margin:0">' +
-      ps.map((n, i) => '<label class="check" style="cursor:pointer;align-items:center"><input type="checkbox" class="who-cb" value="' + esc(n) + '"' + (w.indexOf(n) >= 0 ? ' checked' : '') + '><span class="txt">' + esc(n) + '</span></label>').join('') + '</div>' +
+    return '<div class="field"><label>' + esc(f.l) + '</label><div class="chips">' +
+      ps.map(n => '<label class="chip"><input type="checkbox" class="who-cb" value="' + esc(n) + '"' + (w.indexOf(n) >= 0 ? ' checked' : '') + '>' + esc(n) + '</label>').join('') + '</div>' +
       (editing && editing.item && editing.item.mode === 'pp' ? '<div class="hint" style="color:var(--red)">Alter Eintrag «pro Person»: Beim Sichern gilt der Betrag als Total für die angehakten Personen. Betrag bei Bedarf anpassen.</div>' : '') + '</div>';
   }
   if (f.t === 'cb') return '<div class="field cb"><label><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '>' + esc(f.l) + '</label></div>';
@@ -788,18 +793,23 @@ function openEdit(type, id, preset){
     return c;
   });
   editing = {type, id, fields, item};
-  $('editTitle').textContent = (id ? '' : (preset && preset._copy ? 'Kopie: ' : 'Neu: ')) + T.label;
+  $('editTitle').textContent = (id ? '' : 'Neu: ') + T.label;
   $('editForm').innerHTML = formHtml(fields, item);
   $('editDelete').hidden = !id;
   $('editDuplicate').hidden = !id || type === 'check';
   openSheet('editSheet');
 }
 $('editCancel').addEventListener('click', () => closeSheet('editSheet'));
-/* Duplizieren: neues Formular mit allen Werten des Eintrags; erst «Sichern» legt die Kopie an */
-$('editDuplicate').addEventListener('click', () => {
-  if (!editing || !editing.item) return;
-  const copy = JSON.parse(JSON.stringify(editing.item)); delete copy.id; copy._copy = true;
-  openEdit(editing.type, null, copy);
+/* Duplizieren: Kopie sofort anlegen und zum Anpassen öffnen */
+$('editDuplicate').addEventListener('click', async () => {
+  if (!editing || !editing.id) return;
+  const T = TYPES[editing.type], src = S[T.store].find(x => x.id === editing.id); if (!src) return;
+  const copy = JSON.parse(JSON.stringify(src)); copy.id = uid();
+  const list = S[T.store]; list.splice(list.indexOf(src) + 1, 0, copy);
+  await save(T.store); renderAll();
+  openEdit(editing.type, copy.id);
+  $('editTitle').textContent = 'Kopie: ' + T.label;
+  $('editForm').insertAdjacentHTML('afterbegin', '<div class="copyhint">Kopie angelegt. Jetzt Datum, Betrag usw. anpassen und sichern.</div>');
   $('editSheet').scrollTop = 0;
 });
 $('editSave').addEventListener('click', async () => {
@@ -831,7 +841,6 @@ $('editSave').addEventListener('click', async () => {
   if (editing.id){ target = list.find(x => x.id === editing.id); Object.assign(target, vals); }
   else { target = Object.assign({id:uid()}, T.defaults || {}, vals); list.push(target); }
   if (target.who === undefined) delete target.who;
-  delete target._copy;
   await save(T.store);
   closeSheet('editSheet'); renderAll();
   if (!$('daySheet').hidden) renderDayEvents(currentDay);
