@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<title>Indienreise</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Indienreise">
+<meta name="theme-color" content="#D9661F">
+<style>
+:root{
+  --bg:#F7F5F1; --surface:#FFFFFF; --text:#1F1D1A; --muted:#6F6A63; --line:#E6E1D9;
+  --accent:#D9661F; --accent-soft:#FBEADF; --green:#138A5E; --green-soft:#E1F3EB; --red:#C0392B;
+  --radius:14px;
+}
+[hidden]{display:none !important;}
+*{box-sizing:border-box;}
+html{touch-action:manipulation; -webkit-text-size-adjust:100%;}
+body{margin:0; padding-top:var(--topbar-h,76px); padding-bottom:var(--tabbar-h,76px);
+  font-family:'Aptos','Segoe UI',system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text);
+  font-size:16px; line-height:1.4;}
+body.locked{overflow:hidden;}
+input,select,textarea{font-size:16px; font-family:inherit;}
+button{font-family:inherit; font-size:16px; cursor:pointer;}
+
+header.topbar{position:fixed; top:0; left:0; right:0; z-index:20; display:flex; align-items:center; gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) 16px 12px; background:var(--bg); border-bottom:1px solid var(--line);}
+.topbar .titles{flex:1; min-width:0;}
+.topbar h1{margin:0; font-size:22px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.topbar .sub{font-size:13px; color:var(--muted);}
+.iconbtn{border:0; background:var(--surface); width:42px; height:42px; border-radius:50%; font-size:20px;
+  box-shadow:0 1px 3px rgba(0,0,0,.08); color:var(--text);}
+
+nav.tabbar{position:fixed; bottom:0; left:0; right:0; z-index:30; display:flex;
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:var(--surface); border-top:1px solid var(--line);}
+nav.tabbar button{flex:1; border:0; background:none; padding:4px 0; color:var(--muted); font-size:11px;
+  display:flex; flex-direction:column; align-items:center; gap:2px;}
+nav.tabbar button .ic{font-size:21px; line-height:1.1;}
+nav.tabbar button.active{color:var(--accent); font-weight:600;}
+
+main{padding:12px 14px 24px;}
+.page{animation:fade .18s ease;}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.subhead{position:-webkit-sticky; position:sticky; top:var(--topbar-h,76px); z-index:5; background:var(--bg);
+  margin:-12px -14px 10px; padding:10px 14px;}
+.seg{display:flex; background:#ECE7DF; border-radius:10px; padding:3px;}
+.seg button{flex:1; border:0; background:none; padding:8px 4px; border-radius:8px; font-size:14px; color:var(--text);}
+.seg button.active{background:var(--surface); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.1);}
+
+.card{background:var(--surface); border-radius:var(--radius); padding:14px 16px; margin-bottom:12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.05);}
+.card h2{margin:0 0 8px; font-size:15px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em;}
+.big{font-size:30px; font-weight:700; line-height:1.15;}
+.muted{color:var(--muted);}
+.small{font-size:13px;}
+.row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:6px 0;}
+.row + .row{border-top:1px solid var(--line);}
+.warn{background:#FFF4D6; color:#7A5600; border-radius:10px; padding:10px 12px; font-size:14px; margin-bottom:12px;}
+.hint{font-size:13px; color:var(--muted); margin:4px 2px 12px;}
+
+.list{background:var(--surface); border-radius:var(--radius); overflow:hidden; margin-bottom:12px; box-shadow:0 1px 2px rgba(0,0,0,.05);}
+.item{display:flex; gap:12px; align-items:center; padding:12px 14px; border-top:1px solid var(--line);}
+.item:first-child{border-top:0;}
+.item .ic{font-size:22px; width:28px; text-align:center;}
+.item .main{flex:1; min-width:0;}
+.item .t{font-weight:600; overflow:hidden; text-overflow:ellipsis;}
+.item .s{font-size:13px; color:var(--muted);}
+.item .amt{text-align:right; font-weight:600; white-space:nowrap;}
+.badge{display:inline-block; font-size:11px; padding:2px 7px; border-radius:20px; font-weight:600; margin-top:2px;}
+.badge.paid{background:var(--green-soft); color:var(--green);}
+.badge.open{background:var(--accent-soft); color:var(--accent);}
+.empty{padding:22px 16px; text-align:center; color:var(--muted);}
+
+.day{background:var(--surface); border-radius:var(--radius); padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 2px rgba(0,0,0,.05);}
+.day.today{outline:2px solid var(--accent);}
+.day .dh{display:flex; justify-content:space-between; align-items:baseline; gap:8px;}
+.day .dn{font-weight:700;}
+.day .dd{font-size:13px; color:var(--muted);}
+.day .place{font-size:17px; font-weight:600; margin-top:2px;}
+.day .place.none{color:var(--muted); font-weight:400; font-size:15px;}
+.day .notes{font-size:14px; color:var(--muted); white-space:pre-wrap; margin-top:4px;}
+.day .ev{display:flex; gap:8px; font-size:14px; padding:5px 0 0;}
+.day .ev span:first-child{width:20px; text-align:center;}
+.day .ev.link{color:var(--text);}
+
+.bar{height:8px; background:#EEE9E1; border-radius:4px; overflow:hidden; margin-top:4px;}
+.bar > div{height:100%; background:var(--accent);}
+
+.check{display:flex; align-items:flex-start; gap:12px; padding:11px 14px; border-top:1px solid var(--line);}
+.check:first-child{border-top:0;}
+.check input{width:24px; height:24px; margin:0; accent-color:var(--green); flex:none;}
+.check .txt{flex:1;}
+.check.done .txt{color:var(--muted); text-decoration:line-through;}
+.grouph{font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; margin:16px 4px 6px;}
+
+.fab{position:fixed; right:18px; bottom:calc(var(--tabbar-h,70px) + 16px); z-index:25; border:0;
+  width:58px; height:58px; border-radius:50%; background:var(--accent); color:#fff; font-size:30px; line-height:1;
+  box-shadow:0 4px 12px rgba(217,102,31,.4);}
+
+.btn{display:block; width:100%; border:0; border-radius:12px; padding:13px; font-weight:600; background:var(--accent); color:#fff; margin-top:10px;}
+.btn.sec{background:#ECE7DF; color:var(--text);}
+.btn.danger{background:none; color:var(--red);}
+
+.sheet{position:fixed; left:0; right:0; top:0; bottom:0; z-index:50; overflow-y:auto; overflow-x:hidden; background:var(--bg);
+  touch-action:pan-y; -webkit-overflow-scrolling:touch; padding-bottom:calc(24px + env(safe-area-inset-bottom));}
+.sheet-head{position:-webkit-sticky; position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) 12px 10px; background:var(--bg); border-bottom:1px solid var(--line);}
+.sheet-head h3{margin:0; font-size:17px; flex:1; text-align:center;}
+.sheet-head button{border:0; background:none; color:var(--accent); font-size:16px; padding:8px; min-width:80px;}
+.sheet-head button.save{font-weight:700; text-align:right;}
+.sheet-head button.cancel{text-align:left;}
+.sheet-body{padding:14px;}
+.field{margin-bottom:12px;}
+.field label{display:block; font-size:13px; color:var(--muted); margin:0 0 4px 2px;}
+.field input[type=text], .field input[type=date], .field input[type=time], .field select, .field textarea{
+  width:100%; border:1px solid var(--line); border-radius:10px; padding:11px 12px; background:var(--surface); color:var(--text);
+  -webkit-appearance:none; appearance:none; min-height:46px;}
+.field textarea{min-height:90px; resize:vertical;}
+.field.cb label{display:flex; align-items:center; gap:10px; font-size:16px; color:var(--text);}
+.field.cb input{width:24px; height:24px; accent-color:var(--green);}
+.pair{display:flex; gap:10px;}
+.pair .field{flex:1; min-width:0;}
+.filein{position:absolute; top:0; left:0; opacity:0; width:1px; height:1px;}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="titles">
+    <h1 id="appTitle">Indienreise</h1>
+    <div class="sub" id="appSub">Reisedaten fehlen</div>
+  </div>
+  <button class="iconbtn" id="btnSettings" aria-label="Einstellungen">⚙︎</button>
+</header>
+
+<main>
+  <section class="page" id="page-overview"></section>
+  <section class="page" id="page-plan" hidden></section>
+  <section class="page" id="page-bookings" hidden>
+    <div class="subhead">
+      <div class="seg" id="bookSeg">
+        <button data-seg="flight" class="active">Flüge</button>
+        <button data-seg="stay">Unterkünfte</button>
+        <button data-seg="transport">Reisen</button>
+      </div>
+    </div>
+    <div id="bookList"></div>
+  </section>
+  <section class="page" id="page-costs" hidden></section>
+  <section class="page" id="page-check" hidden></section>
+</main>
+
+<button class="fab" id="fab" aria-label="Neu" hidden>+</button>
+
+<nav class="tabbar" id="tabbar">
+  <button data-tab="overview" class="active"><span class="ic">🏠</span>Übersicht</button>
+  <button data-tab="plan"><span class="ic">🗓️</span>Plan</button>
+  <button data-tab="bookings"><span class="ic">🧳</span>Buchungen</button>
+  <button data-tab="costs"><span class="ic">💰</span>Kosten</button>
+  <button data-tab="check"><span class="ic">✅</span>Checkliste</button>
+</nav>
+
+<!-- Generisches Formular -->
+<div class="sheet" id="editSheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="editCancel">Abbrechen</button>
+    <h3 id="editTitle">Eintrag</h3>
+    <button class="save" id="editSave">Sichern</button>
+  </div>
+  <div class="sheet-body">
+    <div id="editForm"></div>
+    <button class="btn danger" id="editDelete">Eintrag löschen</button>
+  </div>
+</div>
+
+<!-- Tag bearbeiten -->
+<div class="sheet" id="daySheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="dayCancel">Abbrechen</button>
+    <h3 id="dayTitle">Tag</h3>
+    <button class="save" id="daySave">Sichern</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field"><label for="dayPlace">Ort</label><input type="text" id="dayPlace" placeholder="z. B. Jaipur"></div>
+    <div class="field"><label for="dayNotes">Programm / Notizen</label><textarea id="dayNotes" placeholder="z. B. Amber Fort, abends Basar"></textarea></div>
+    <div id="dayEvents"></div>
+    <button class="btn sec" id="dayAddExpense">+ Tagesausgabe für diesen Tag</button>
+  </div>
+</div>
+
+<!-- Einstellungen -->
+<div class="sheet" id="settingsSheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="setCancel">Abbrechen</button>
+    <h3>Einstellungen</h3>
+    <button class="save" id="setSave">Sichern</button>
+  </div>
+  <div class="sheet-body">
+    <div class="field"><label for="setTitle">Name der Reise</label><input type="text" id="setTitle"></div>
+    <div class="pair">
+      <div class="field"><label for="setFrom">Reise von</label><input type="date" id="setFrom"></div>
+      <div class="field"><label for="setTo">bis</label><input type="date" id="setTo"></div>
+    </div>
+    <div class="field"><label for="setPersons">Reisende (Namen, mit Komma getrennt)</label><input type="text" id="setPersons" placeholder="z. B. Gregi, Anna"></div>
+    <div class="hint">Die Anzahl Reisender wird für Kosten «pro Person» verwendet.</div>
+    <div class="pair">
+      <div class="field"><label for="setINR">100 INR = CHF</label><input type="text" inputmode="decimal" id="setINR" placeholder="z. B. 0,95"></div>
+      <div class="field"><label for="setEUR">1 EUR = CHF</label><input type="text" inputmode="decimal" id="setEUR" placeholder="z. B. 0,94"></div>
+    </div>
+    <div class="hint">Kurse selbst eintragen (z. B. aus der Bank-App). Die App ist offline und ruft keine Kurse ab.</div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>Datensicherung</h2>
+      <div class="small muted" id="backupInfo">Noch keine Sicherung</div>
+      <button class="btn" id="btnExport">Backup exportieren</button>
+      <button class="btn sec" id="btnImport">Backup importieren</button>
+      <input type="file" id="importFile" class="filein" accept="application/json,.json">
+      <div class="hint" style="margin-top:10px">Die Daten liegen nur auf diesem Gerät. Wer das Homescreen-Icon löscht, löscht auch die Daten.</div>
+    </div>
+    <div class="hint" id="versionInfo">Version –</div>
+  </div>
+</div>
+
+<script>
+/* ---------- Speicher (IndexedDB) ---------- */
+const IDB_NAME = 'indienreise-db', IDB_STORE = 'kv';
+const idbPromise = new Promise((resolve, reject) => {
+  const req = indexedDB.open(IDB_NAME, 1);
+  req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+  req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+});
+const Storage = {
+  async get(key){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
+    const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+    r.onsuccess = () => res(r.result !== undefined ? r.result : null); r.onerror = () => rej(r.error); });
+  }catch(e){ console.error('Storage get', e); return null; } },
+  async set(key, value){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
+    const r = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(value, key);
+    r.onsuccess = () => res(true); r.onerror = () => rej(r.error); });
+  }catch(e){ console.error('Storage set', e); return false; } }
+};
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const todayISO = () => isoOf(new Date());
+const parseISO = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return isoOf(d); };
+const diffDays = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
+const fmtDate = (s, opt) => s ? parseISO(s).toLocaleDateString('de-CH', opt || {day:'numeric', month:'short'}) : '';
+const fmtDay = s => s ? parseISO(s).toLocaleDateString('de-CH', {weekday:'short', day:'numeric', month:'short'}) : '';
+const fmtLong = s => s ? parseISO(s).toLocaleDateString('de-CH', {day:'numeric', month:'long', year:'numeric'}) : '';
+const fmtMoney = v => 'CHF ' + (v || 0).toLocaleString('de-CH', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmtNum = v => (v == null || v === '') ? '' : Number(v).toLocaleString('de-CH', {maximumFractionDigits:2});
+function parseNum(s){
+  if (s == null) return null;
+  s = String(s).trim().replace(/[\s'’]/g, '');
+  if (!s) return null;
+  if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  else s = s.replace(',', '.');
+  const n = Number(s); return isFinite(n) ? n : NaN;
+}
+
+/* ---------- Daten ---------- */
+const KEYS = ['settings', 'days', 'flights', 'stays', 'transports', 'expenses', 'checklist'];
+const createSettings = () => ({title:'Indienreise', from:'', to:'', persons:[], rates:{INR100:null, EUR:null}, lastBackup:''});
+const S = {settings:createSettings(), days:{}, flights:[], stays:[], transports:[], expenses:[], checklist:[]};
+
+const CHECK_TEMPLATE = {
+  'Dokumente & Einreise': [
+    'Reisepass: Gültigkeit prüfen (mind. 6 Monate ab Einreise, freie Seiten)',
+    'e-Visum beantragen – nur über die offizielle Seite indianvisaonline.gov.in',
+    'e-Visum-Bestätigung ausdrucken und als PDF aufs Handy',
+    'Kopien von Pass, Visum, Versicherung (Papier und digital)',
+    'Flug- und Hotelbestätigungen offline speichern',
+    'Reisehinweise des EDA lesen',
+    'In der EDA-App «Travel Admin» registrieren'
+  ],
+  'Gesundheit': [
+    'Reisemedizinische Beratung (4–6 Wochen vorher), siehe healthytravel.ch',
+    'Basisimpfungen prüfen (Impfausweis)',
+    'Empfohlene Reiseimpfungen gemäss Beratung',
+    'Malariaschutz mit Ärztin/Arzt klären',
+    'Reiseapotheke zusammenstellen',
+    'Mückenschutz',
+    'Eigene Medikamente in ausreichender Menge'
+  ],
+  'Geld & Versicherung': [
+    'Reiseversicherung / Annullierungskosten prüfen',
+    'Krankenkasse: Deckung im Ausland und Rücktransport prüfen',
+    'Kreditkarte für Ausland freigeben, Limite prüfen',
+    'Zweite Zahlkarte separat aufbewahren',
+    'Wechselkurs in der App eintragen'
+  ],
+  'Technik': [
+    'eSIM oder SIM-Karte für Indien',
+    'Steckdosenadapter (Indien: Typ C, D, M)',
+    'Powerbank',
+    'Offline-Karten herunterladen',
+    'Backup dieser App exportieren'
+  ],
+  'Packen': [
+    'Leichte Kleidung, Schultern/Knie bedeckt (Tempel)',
+    'Tuch / Schal',
+    'Sonnenschutz und Hut',
+    'Händedesinfektion',
+    'Ohrstöpsel / Schlafmaske'
+  ],
+  'Zuhause': [
+    'Briefkasten / Pflanzen organisieren',
+    'Abwesenheitsnotiz E-Mail',
+    'Wichtige Kontakte und Notfallnummern notieren'
+  ]
+};
+function templateChecklist(){
+  const out = [];
+  Object.keys(CHECK_TEMPLATE).forEach(g => CHECK_TEMPLATE[g].forEach(t => out.push({id:uid(), group:g, text:t, done:false})));
+  return out;
+}
+
+const CUR_OPTS = [['CHF', 'CHF'], ['INR', 'INR (Rupien)'], ['EUR', 'EUR']];
+const MODE_OPTS = [['total', 'Total für alle'], ['pp', 'pro Person']];
+const COST_FIELDS = [
+  {k:'amount', l:'Betrag', t:'decimal', pair:'a'}, {k:'currency', l:'Währung', t:'select', opts:CUR_OPTS, pair:'a'},
+  {k:'mode', l:'Betrag gilt', t:'select', opts:MODE_OPTS}
+];
+const EXP_CATS = ['Essen & Trinken', 'Eintritte & Touren', 'Lokaler Transport', 'Shopping', 'Trinkgeld', 'Gesundheit', 'Sonstiges'];
+const TRANS_TYPES = ['Zug', 'Bus', 'Inlandflug', 'Taxi / Rikscha', 'Auto mit Fahrer', 'Boot / Fähre', 'Sonstiges'];
+
+const TYPES = {
+  flight: {label:'Flug', store:'flights', icon:'✈️', defaults:{currency:'CHF', mode:'pp', paid:false},
+    fields:[{k:'date', l:'Abflug Datum', t:'date', pair:'d'}, {k:'time', l:'Zeit', t:'time', pair:'d'},
+      {k:'from', l:'Von', t:'text', ph:'z. B. Zürich ZRH', pair:'r'}, {k:'to', l:'Nach', t:'text', ph:'z. B. Delhi DEL', pair:'r'},
+      {k:'arrDate', l:'Ankunft Datum', t:'date', pair:'e'}, {k:'arrTime', l:'Zeit', t:'time', pair:'e'},
+      {k:'airline', l:'Airline', t:'text', pair:'f'}, {k:'flightNo', l:'Flugnummer', t:'text', pair:'f'},
+      {k:'bookingNo', l:'Buchungsnummer', t:'text'}].concat(COST_FIELDS, [{k:'paid', l:'Bezahlt', t:'cb'}, {k:'notes', l:'Notizen', t:'textarea'}])},
+  stay: {label:'Unterkunft', store:'stays', icon:'🏨', defaults:{currency:'CHF', mode:'total', paid:false},
+    fields:[{k:'name', l:'Name', t:'text', ph:'z. B. Hotel Pearl Palace'}, {k:'place', l:'Ort', t:'text', ph:'z. B. Jaipur'},
+      {k:'checkIn', l:'Check-in', t:'date', pair:'d'}, {k:'checkOut', l:'Check-out', t:'date', pair:'d'},
+      {k:'address', l:'Adresse', t:'text'}, {k:'phone', l:'Telefon', t:'text', pair:'p'}, {k:'bookingNo', l:'Buchungsnummer', t:'text', pair:'p'}
+    ].concat(COST_FIELDS, [{k:'paid', l:'Bezahlt', t:'cb'}, {k:'notes', l:'Notizen', t:'textarea'}])},
+  transport: {label:'Reise', store:'transports', icon:'🚆', defaults:{type:'Zug', currency:'INR', mode:'pp', paid:false},
+    fields:[{k:'type', l:'Art', t:'select', opts:TRANS_TYPES.map(x => [x, x])},
+      {k:'from', l:'Von', t:'text', pair:'r'}, {k:'to', l:'Nach', t:'text', pair:'r'},
+      {k:'date', l:'Datum', t:'date', pair:'d'}, {k:'time', l:'Abfahrt', t:'time', pair:'d'},
+      {k:'bookingNo', l:'Buchungs-/Zugnummer', t:'text'}].concat(COST_FIELDS, [{k:'paid', l:'Bezahlt', t:'cb'}, {k:'notes', l:'Notizen', t:'textarea'}])},
+  expense: {label:'Tagesausgabe', store:'expenses', icon:'💰', defaults:{category:'Essen & Trinken', currency:'INR', mode:'total'},
+    fields:[{k:'date', l:'Datum', t:'date'}, {k:'category', l:'Kategorie', t:'select', opts:EXP_CATS.map(x => [x, x])},
+      {k:'desc', l:'Beschreibung', t:'text', ph:'z. B. Abendessen'}].concat(COST_FIELDS)},
+  check: {label:'Checklisten-Punkt', store:'checklist', defaults:{done:false},
+    fields:[{k:'text', l:'Text', t:'text'}, {k:'group', l:'Gruppe', t:'select', opts:[]}]}
+};
+const ICONS = {flight:'✈️', stay:'🏨', transport:'🚆', expense:'💰'};
+
+async function loadAll(){
+  const vals = await Promise.all(KEYS.map(k => Storage.get(k)));
+  KEYS.forEach((k, i) => {
+    const v = vals[i];
+    if (k === 'settings'){
+      S.settings = Object.assign(createSettings(), v || {});
+      S.settings.rates = Object.assign({INR100:null, EUR:null}, (v && v.rates) || {});
+      if (!Array.isArray(S.settings.persons)) S.settings.persons = [];
+    } else if (k === 'days') S.days = (v && typeof v === 'object') ? v : {};
+    else if (k === 'checklist') S.checklist = Array.isArray(v) ? v : null;
+    else S[k] = Array.isArray(v) ? v : [];
+  });
+  if (!S.checklist){ S.checklist = templateChecklist(); await save('checklist'); }
+}
+async function save(key){ await Storage.set(key, S[key]); prepareBackup(); }
+
+/* ---------- Kosten ---------- */
+const personCount = () => Math.max(1, S.settings.persons.length);
+function rateOf(cur){
+  if (!cur || cur === 'CHF') return 1;
+  if (cur === 'INR') return S.settings.rates.INR100 ? S.settings.rates.INR100 / 100 : null;
+  if (cur === 'EUR') return S.settings.rates.EUR || null;
+  return null;
+}
+/* liefert CHF-Betrag oder null (Kurs fehlt) */
+function chf(item){
+  if (item.amount == null || item.amount === '') return 0;
+  const r = rateOf(item.currency); if (r == null) return null;
+  return item.amount * r * (item.mode === 'pp' ? personCount() : 1);
+}
+function amountLabel(item){
+  if (item.amount == null || item.amount === '') return '<span class="muted">–</span>';
+  const v = chf(item);
+  const orig = item.currency !== 'CHF' ? '<div class="s">' + esc(item.currency) + ' ' + fmtNum(item.amount) + (item.mode === 'pp' ? ' p. P.' : '') + '</div>'
+    : (item.mode === 'pp' ? '<div class="s">p. P. ' + fmtNum(item.amount) + '</div>' : '');
+  return (v == null ? '<span style="color:var(--red)">Kurs fehlt</span>' : fmtMoney(v)) + orig;
+}
+function costSummary(){
+  const cats = [['flights', 'Flüge'], ['stays', 'Unterkünfte'], ['transports', 'Reisen'], ['expenses', 'Tagesausgaben']];
+  let total = 0, paid = 0, missing = 0;
+  const rows = cats.map(([k, l]) => {
+    let sum = 0;
+    S[k].forEach(it => { const v = chf(it); if (v == null){ missing++; return; } sum += v; if (k === 'expenses' || it.paid) paid += v; });
+    total += sum; return {k, l, sum};
+  });
+  return {rows, total, paid, open:total - paid, missing};
+}
+
+/* ---------- Ereignisse pro Tag ---------- */
+function eventsOn(d){
+  const ev = [];
+  S.flights.filter(f => f.date === d).forEach(f => ev.push({type:'flight', id:f.id, sort:f.time || '', text:(f.time ? f.time + ' ' : '') + 'Flug ' + [f.from, f.to].filter(Boolean).join(' → ') + (f.flightNo ? ' (' + f.flightNo + ')' : '')}));
+  S.flights.filter(f => f.arrDate && f.arrDate === d && f.date !== d).forEach(f => ev.push({type:'flight', id:f.id, sort:f.arrTime || '', text:(f.arrTime ? f.arrTime + ' ' : '') + 'Ankunft ' + (f.to || '')}));
+  S.transports.filter(t => t.date === d).forEach(t => ev.push({type:'transport', id:t.id, sort:t.time || '', text:(t.time ? t.time + ' ' : '') + t.type + ' ' + [t.from, t.to].filter(Boolean).join(' → ')}));
+  S.stays.forEach(s => {
+    if (s.checkOut === d) ev.push({type:'stay', id:s.id, sort:'00', text:'Check-out ' + (s.name || s.place || '')});
+    if (s.checkIn === d) ev.push({type:'stay', id:s.id, sort:'99', text:'Check-in ' + (s.name || '') + (s.place ? ', ' + s.place : '')});
+    else if (s.checkIn && s.checkOut && s.checkIn < d && d < s.checkOut) ev.push({type:'stay', id:s.id, sort:'98', text:'Übernachtung ' + (s.name || s.place || '')});
+  });
+  ev.sort((a, b) => a.sort.localeCompare(b.sort));
+  return ev;
+}
+function tripDays(){
+  const {from, to} = S.settings;
+  if (!from || !to || to < from) return [];
+  const out = []; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/* ---------- Rendern ---------- */
+let currentTab = 'overview', currentSeg = 'flight';
+
+function renderHeader(){
+  const st = S.settings;
+  $('appTitle').textContent = st.title || 'Indienreise';
+  $('appSub').textContent = st.from && st.to ? fmtDate(st.from, {day:'numeric', month:'short', year:'numeric'}) + ' – ' + fmtDate(st.to, {day:'numeric', month:'short', year:'numeric'}) + ' · ' + (diffDays(st.from, st.to) + 1) + ' Tage' : 'Reisedaten fehlen';
+}
+
+function renderOverview(){
+  const st = S.settings, t = todayISO();
+  let h = '';
+  if (!st.from || !st.to){
+    h += '<div class="card"><h2>Willkommen</h2><div>Trage zuerst den Reisezeitraum und die Reisenden ein.</div><button class="btn" data-action="settings">Reisedaten eintragen</button></div>';
+  } else {
+    let big, sub;
+    if (t < st.from){ const n = diffDays(t, st.from); big = n === 1 ? 'Morgen' : 'Noch ' + n + ' Tage'; sub = 'bis zur Abreise am ' + fmtLong(st.from); }
+    else if (t <= st.to){ big = 'Tag ' + (diffDays(st.from, t) + 1) + ' von ' + (diffDays(st.from, st.to) + 1); const p = (S.days[t] || {}).place; sub = p ? 'Heute in ' + p : 'Gute Reise!'; }
+    else { big = 'Reise beendet'; sub = 'Zurück seit ' + fmtLong(st.to); }
+    h += '<div class="card"><div class="big">' + esc(big) + '</div><div class="muted">' + esc(sub) + '</div></div>';
+  }
+  const lb = st.lastBackup;
+  if (S.flights.length + S.stays.length + S.transports.length + S.expenses.length > 0 && (!lb || diffDays(lb.slice(0, 10), t) > 14)){
+    h += '<div class="warn">' + (lb ? 'Letzte Sicherung vor ' + diffDays(lb.slice(0, 10), t) + ' Tagen.' : 'Noch keine Sicherung gemacht.') + ' <u data-action="settings">Jetzt Backup exportieren</u></div>';
+  }
+  // Nächste Termine
+  const now = t + 'T' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
+  const up = [];
+  S.flights.forEach(f => f.date && up.push({dt:f.date + 'T' + (f.time || '00:00'), type:'flight', id:f.id, t:'Flug ' + [f.from, f.to].filter(Boolean).join(' → '), d:f.date, tm:f.time}));
+  S.transports.forEach(x => x.date && up.push({dt:x.date + 'T' + (x.time || '00:00'), type:'transport', id:x.id, t:x.type + ' ' + [x.from, x.to].filter(Boolean).join(' → '), d:x.date, tm:x.time}));
+  S.stays.forEach(s => s.checkIn && up.push({dt:s.checkIn + 'T23:59', type:'stay', id:s.id, t:'Check-in ' + (s.name || s.place || ''), d:s.checkIn}));
+  const next = up.filter(e => e.dt >= now).sort((a, b) => a.dt.localeCompare(b.dt)).slice(0, 3);
+  h += '<div class="card"><h2>Als Nächstes</h2>' + (next.length ? next.map(e =>
+    '<div class="row" data-type="' + e.type + '" data-id="' + e.id + '"><span>' + ICONS[e.type] + ' ' + esc(e.t) + '</span><span class="muted small">' + fmtDay(e.d) + (e.tm ? ' ' + esc(e.tm) : '') + '</span></div>').join('')
+    : '<div class="muted">Keine anstehenden Buchungen</div>') + '</div>';
+  // Kosten
+  const c = costSummary();
+  h += '<div class="card" data-action="tab-costs"><h2>Kosten</h2><div class="big">' + fmtMoney(c.total) + '</div>' +
+    '<div class="muted small">' + (personCount() > 1 ? fmtMoney(c.total / personCount()) + ' pro Person · ' : '') + 'offen ' + fmtMoney(c.open) + '</div>' +
+    (c.missing ? '<div class="small" style="color:var(--red);margin-top:4px">' + c.missing + ' Betrag/Beträge ohne Wechselkurs</div>' : '') + '</div>';
+  // Checkliste
+  const done = S.checklist.filter(x => x.done).length, all = S.checklist.length;
+  h += '<div class="card" data-action="tab-check"><h2>Checkliste</h2><div class="row" style="padding:0"><span><b>' + done + '</b> von ' + all + ' erledigt</span><span class="muted small">' + (all ? Math.round(done / all * 100) : 0) + ' %</span></div>' +
+    '<div class="bar"><div style="width:' + (all ? done / all * 100 : 0) + '%;background:var(--green)"></div></div></div>';
+  $('page-overview').innerHTML = h;
+}
+
+function renderPlan(){
+  const days = tripDays(), t = todayISO();
+  if (!days.length){ $('page-plan').innerHTML = '<div class="card"><div>Der Reiseplan entsteht automatisch aus dem Reisezeitraum.</div><button class="btn" data-action="settings">Reisedaten eintragen</button></div>'; return; }
+  let h = '<div class="hint">Tag antippen, um Ort und Programm einzutragen.</div>';
+  days.forEach((d, i) => {
+    const info = S.days[d] || {}, ev = eventsOn(d);
+    const exp = S.expenses.filter(e => e.date === d); let es = 0, miss = false;
+    exp.forEach(e => { const v = chf(e); if (v == null) miss = true; else es += v; });
+    h += '<div class="day' + (d === t ? ' today' : '') + '" data-day="' + d + '">' +
+      '<div class="dh"><span class="dn">Tag ' + (i + 1) + '</span><span class="dd">' + fmtDay(d) + '</span></div>' +
+      '<div class="place' + (info.place ? '' : ' none') + '">' + esc(info.place || 'Ort eintragen') + '</div>' +
+      (info.notes ? '<div class="notes">' + esc(info.notes) + '</div>' : '') +
+      ev.map(e => '<div class="ev"><span>' + ICONS[e.type] + '</span><span>' + esc(e.text) + '</span></div>').join('') +
+      (exp.length ? '<div class="ev"><span>💰</span><span>Ausgaben ' + fmtMoney(es) + (miss ? ' (Kurs fehlt teilweise)' : '') + '</span></div>' : '') +
+      '</div>';
+  });
+  const st = S.settings, outside = [];
+  S.flights.forEach(f => { if (!f.date || f.date < st.from || f.date > st.to) outside.push(['flight', f, 'Flug ' + [f.from, f.to].filter(Boolean).join(' → '), f.date]); });
+  S.transports.forEach(x => { if (!x.date || x.date < st.from || x.date > st.to) outside.push(['transport', x, x.type + ' ' + [x.from, x.to].filter(Boolean).join(' → '), x.date]); });
+  S.stays.forEach(s => { if (!s.checkIn || s.checkIn < st.from || s.checkIn > st.to) outside.push(['stay', s, s.name || s.place || 'Unterkunft', s.checkIn]); });
+  if (outside.length){
+    h += '<div class="grouph">Ausserhalb des Reisezeitraums</div><div class="list">' + outside.map(([ty, it, tx, d]) =>
+      '<div class="item" data-type="' + ty + '" data-id="' + it.id + '"><span class="ic">' + ICONS[ty] + '</span><div class="main"><div class="t">' + esc(tx) + '</div><div class="s">' + (d ? fmtDay(d) : 'ohne Datum') + '</div></div></div>').join('') + '</div>';
+  }
+  $('page-plan').innerHTML = h;
+}
+
+function bookingRow(type, it){
+  let t, s;
+  if (type === 'flight'){ t = [it.from, it.to].filter(Boolean).join(' → ') || 'Flug'; s = [fmtDay(it.date) + (it.time ? ' ' + it.time : ''), [it.airline, it.flightNo].filter(Boolean).join(' ')].filter(Boolean).join(' · '); }
+  else if (type === 'stay'){ const n = it.checkIn && it.checkOut ? diffDays(it.checkIn, it.checkOut) : null;
+    t = it.name || 'Unterkunft'; s = [it.place, it.checkIn ? fmtDate(it.checkIn) + (it.checkOut ? '–' + fmtDate(it.checkOut) : '') : '', n != null ? n + (n === 1 ? ' Nacht' : ' Nächte') : ''].filter(Boolean).join(' · '); }
+  else { t = it.type + (it.from || it.to ? ': ' + [it.from, it.to].filter(Boolean).join(' → ') : ''); s = fmtDay(it.date) + (it.time ? ' ' + it.time : ''); }
+  return '<div class="item" data-type="' + type + '" data-id="' + it.id + '"><span class="ic">' + ICONS[type] + '</span>' +
+    '<div class="main"><div class="t">' + esc(t) + '</div><div class="s">' + esc(s || 'ohne Datum') + '</div></div>' +
+    '<div class="amt">' + amountLabel(it) + '<div><span class="badge ' + (it.paid ? 'paid">bezahlt' : 'open">offen') + '</span></div></div></div>';
+}
+function renderBookings(){
+  document.querySelectorAll('#bookSeg button').forEach(b => b.classList.toggle('active', b.dataset.seg === currentSeg));
+  const T = TYPES[currentSeg], key = currentSeg === 'stay' ? 'checkIn' : 'date';
+  const list = S[T.store].slice().sort((a, b) => ((a[key] || '9') + (a.time || '')).localeCompare((b[key] || '9') + (b.time || '')));
+  let sum = 0, miss = 0; list.forEach(it => { const v = chf(it); if (v == null) miss++; else sum += v; });
+  const empty = {flight:'Noch keine Flüge erfasst.', stay:'Noch keine Unterkünfte erfasst.', transport:'Noch keine Reisen (Zug, Bus, Fahrer …) erfasst.'}[currentSeg];
+  $('bookList').innerHTML = (list.length ? '<div class="list">' + list.map(it => bookingRow(currentSeg, it)).join('') + '</div>' +
+    '<div class="row" style="padding:4px 4px"><span class="muted">Total ' + list.length + ' Einträge</span><b>' + fmtMoney(sum) + '</b></div>' +
+    (miss ? '<div class="hint" style="color:var(--red)">' + miss + ' Eintrag/Einträge ohne Wechselkurs – in den Einstellungen eintragen.</div>' : '')
+    : '<div class="list"><div class="empty">' + empty + '<br>Mit <b>+</b> hinzufügen.</div></div>');
+}
+
+function renderCosts(){
+  const c = costSummary(), pc = personCount(), days = tripDays().length;
+  let h = '';
+  if (c.missing) h += '<div class="warn">' + c.missing + ' Betrag/Beträge in Fremdwährung ohne Kurs. <u data-action="settings">Kurs eintragen</u></div>';
+  h += '<div class="card"><h2>Gesamtkosten</h2><div class="big">' + fmtMoney(c.total) + '</div>' +
+    '<div class="row"><span>Reisende</span><span>' + pc + (S.settings.persons.length ? ' (' + esc(S.settings.persons.join(', ')) + ')' : '') + '</span></div>' +
+    '<div class="row"><span>pro Person</span><b>' + fmtMoney(c.total / pc) + '</b></div>' +
+    (days ? '<div class="row"><span>pro Tag</span><span>' + fmtMoney(c.total / days) + '</span></div>' : '') +
+    '<div class="row"><span>bezahlt</span><span style="color:var(--green)">' + fmtMoney(c.paid) + '</span></div>' +
+    '<div class="row"><span>offen</span><span style="color:var(--accent)">' + fmtMoney(c.open) + '</span></div></div>';
+  const max = Math.max(1, ...c.rows.map(r => r.sum));
+  h += '<div class="card"><h2>Nach Kategorie</h2>' + c.rows.map(r => '<div style="padding:6px 0"><div class="row" style="padding:0"><span>' + r.l + '</span><span>' + fmtMoney(r.sum) + '</span></div><div class="bar"><div style="width:' + (r.sum / max * 100) + '%"></div></div></div>').join('') + '</div>';
+  // Tagesausgaben nach Kategorie
+  const byCat = {}; S.expenses.forEach(e => { const v = chf(e); if (v != null) byCat[e.category] = (byCat[e.category] || 0) + v; });
+  const cats = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]);
+  if (cats.length) h += '<div class="card"><h2>Tagesausgaben</h2>' + cats.map(k => '<div class="row"><span>' + esc(k) + '</span><span>' + fmtMoney(byCat[k]) + '</span></div>').join('') + '</div>';
+  // Liste nach Datum
+  h += '<div class="grouph">Tagesausgaben erfassen</div>';
+  if (!S.expenses.length) h += '<div class="list"><div class="empty">Noch keine Tagesausgaben.<br>Mit <b>+</b> hinzufügen (Essen, Eintritte, Rikscha …).</div></div>';
+  else {
+    const groups = {}; S.expenses.forEach(e => (groups[e.date || ''] = groups[e.date || ''] || []).push(e));
+    Object.keys(groups).sort().reverse().forEach(d => {
+      let s = 0; groups[d].forEach(e => { const v = chf(e); if (v != null) s += v; });
+      h += '<div class="row small muted" style="padding:6px 4px"><span>' + (d ? fmtDay(d) : 'ohne Datum') + '</span><span>' + fmtMoney(s) + '</span></div><div class="list">' +
+        groups[d].map(e => '<div class="item" data-type="expense" data-id="' + e.id + '"><span class="ic">💰</span><div class="main"><div class="t">' + esc(e.desc || e.category) + '</div><div class="s">' + esc(e.category) + '</div></div><div class="amt">' + amountLabel(e) + '</div></div>').join('') + '</div>';
+    });
+  }
+  $('page-costs').innerHTML = h;
+}
+
+function checkGroups(){
+  const g = Object.keys(CHECK_TEMPLATE);
+  S.checklist.forEach(x => { if (x.group && g.indexOf(x.group) < 0) g.push(x.group); });
+  return g;
+}
+function renderChecklist(){
+  const done = S.checklist.filter(x => x.done).length, all = S.checklist.length;
+  let h = '<div class="card"><div class="row" style="padding:0"><span><b>' + done + '</b> von ' + all + ' erledigt</span><span class="muted small">' + (all ? Math.round(done / all * 100) : 0) + ' %</span></div><div class="bar"><div style="width:' + (all ? done / all * 100 : 0) + '%;background:var(--green)"></div></div></div>';
+  h += '<div class="hint">Vorlage zum Anpassen. Einreise- und Gesundheitsregeln vor der Reise bei den offiziellen Stellen prüfen. Text antippen zum Bearbeiten.</div>';
+  checkGroups().forEach(g => {
+    const items = S.checklist.filter(x => (x.group || 'Sonstiges') === g); if (!items.length) return;
+    h += '<div class="grouph">' + esc(g) + ' · ' + items.filter(x => x.done).length + '/' + items.length + '</div><div class="list">' +
+      items.map(x => '<div class="check' + (x.done ? ' done' : '') + '"><input type="checkbox" data-check="' + x.id + '"' + (x.done ? ' checked' : '') + '><span class="txt" data-type="check" data-id="' + x.id + '">' + esc(x.text) + '</span></div>').join('') + '</div>';
+  });
+  $('page-check').innerHTML = h;
+}
+
+function renderAll(){ renderHeader(); renderOverview(); renderPlan(); renderBookings(); renderCosts(); renderChecklist(); updateFab(); }
+
+/* ---------- Navigation ---------- */
+function showTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('main > .page').forEach(p => { p.hidden = p.id !== 'page-' + tab; });
+  updateFab(); window.scrollTo(0, 0);
+}
+function updateFab(){ $('fab').hidden = !(currentTab === 'bookings' || currentTab === 'costs' || currentTab === 'check'); }
+$('tabbar').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+$('bookSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ currentSeg = b.dataset.seg; renderBookings(); } });
+$('fab').addEventListener('click', () => {
+  if (currentTab === 'bookings') openEdit(currentSeg, null);
+  else if (currentTab === 'costs') openEdit('expense', null);
+  else if (currentTab === 'check') openEdit('check', null);
+});
+document.querySelector('main').addEventListener('click', e => {
+  const cb = e.target.closest('[data-check]');
+  if (cb){ const x = S.checklist.find(c => c.id === cb.dataset.check); if (x){ x.done = cb.checked; save('checklist'); renderChecklist(); renderOverview(); } return; }
+  const a = e.target.closest('[data-action]');
+  if (a){ const act = a.dataset.action;
+    if (act === 'settings') openSettings(); else if (act.indexOf('tab-') === 0) showTab(act.slice(4)); return; }
+  const it = e.target.closest('[data-type][data-id]');
+  if (it){ openEdit(it.dataset.type, it.dataset.id); return; }
+  const day = e.target.closest('[data-day]');
+  if (day) openDay(day.dataset.day);
+});
+
+/* ---------- Sheets (Anhang A4) ---------- */
+function fitSheets(){
+  const vv = window.visualViewport;
+  document.querySelectorAll('.sheet:not([hidden])').forEach(s => {
+    if (vv){ s.style.top = vv.offsetTop + 'px'; s.style.height = vv.height + 'px'; s.style.bottom = 'auto'; }
+    else { s.style.top = ''; s.style.height = ''; s.style.bottom = ''; }
+  });
+  keepFocusVisible();
+}
+function keepFocusVisible(){
+  const el = document.activeElement;
+  if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  const s = el.closest('.sheet'); if (!s) return;
+  const head = s.querySelector('.sheet-head');
+  const top = s.getBoundingClientRect().top + (head ? head.offsetHeight : 0) + 8;
+  const bottom = s.getBoundingClientRect().bottom - 12;
+  const r = el.getBoundingClientRect();
+  if (r.bottom > bottom) s.scrollTop += r.bottom - bottom; else if (r.top < top) s.scrollTop -= top - r.top;
+}
+if (window.visualViewport){ visualViewport.addEventListener('resize', fitSheets); visualViewport.addEventListener('scroll', fitSheets); }
+document.addEventListener('focusin', () => setTimeout(keepFocusVisible, 50));
+function openSheet(id){ const s = $(id); s.hidden = false; s.scrollTop = 0; document.body.classList.add('locked'); fitSheets(); }
+function closeSheet(id){ const s = $(id); s.hidden = true; s.style.top = s.style.height = s.style.bottom = '';
+  if (!document.querySelector('.sheet:not([hidden])')) document.body.classList.remove('locked'); }
+
+/* ---------- Generisches Formular ---------- */
+let editing = null;
+function fieldHtml(f, v){
+  const id = 'f_' + f.k;
+  if (f.t === 'cb') return '<div class="field cb"><label><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '>' + esc(f.l) + '</label></div>';
+  let inp;
+  if (f.t === 'select') inp = '<select id="' + id + '">' + f.opts.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
+  else if (f.t === 'textarea') inp = '<textarea id="' + id + '">' + esc(v) + '</textarea>';
+  else if (f.t === 'decimal') inp = '<input type="text" inputmode="decimal" id="' + id + '" value="' + esc(v == null ? '' : String(v).replace('.', ',')) + '" placeholder="0,00">';
+  else inp = '<input type="' + f.t + '" id="' + id + '" value="' + esc(v) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + '>';
+  return '<div class="field"><label for="' + id + '">' + esc(f.l) + '</label>' + inp + '</div>';
+}
+function formHtml(fields, item){
+  let h = '', i = 0;
+  while (i < fields.length){
+    const f = fields[i];
+    if (f.pair && fields[i + 1] && fields[i + 1].pair === f.pair){ h += '<div class="pair">' + fieldHtml(f, item[f.k]) + fieldHtml(fields[i + 1], item[fields[i + 1].k]) + '</div>'; i += 2; }
+    else { h += fieldHtml(f, item[f.k]); i++; }
+  }
+  return h;
+}
+function openEdit(type, id, preset){
+  const T = TYPES[type]; if (!T) return;
+  if (type === 'check') T.fields[1].opts = checkGroups().map(g => [g, g]);
+  const list = S[T.store];
+  let item = id ? list.find(x => x.id === id) : null;
+  if (id && !item) return;
+  if (!item){
+    item = Object.assign({}, T.defaults || {}, preset || {});
+    if (type === 'expense' && !item.date) item.date = todayISO();
+    if (type === 'stay' && S.stays.length){ const last = S.stays.slice().sort((a, b) => (a.checkOut || '').localeCompare(b.checkOut || '')).pop(); if (last.checkOut) item.checkIn = last.checkOut; }
+  }
+  editing = {type, id};
+  $('editTitle').textContent = (id ? '' : 'Neu: ') + T.label;
+  $('editForm').innerHTML = formHtml(T.fields, item);
+  $('editDelete').hidden = !id;
+  openSheet('editSheet');
+}
+$('editCancel').addEventListener('click', () => closeSheet('editSheet'));
+$('editSave').addEventListener('click', async () => {
+  if (!editing) return;
+  const T = TYPES[editing.type], vals = {};
+  for (const f of T.fields){
+    const el = $('f_' + f.k);
+    if (f.t === 'cb') vals[f.k] = el.checked;
+    else if (f.t === 'decimal'){ const n = parseNum(el.value); if (Number.isNaN(n)){ alert(f.l + ': ungültige Zahl'); return; } vals[f.k] = n; }
+    else vals[f.k] = el.value.trim();
+  }
+  if (editing.type === 'check' && !vals.text){ alert('Bitte Text eingeben'); return; }
+  if (editing.type === 'stay' && vals.checkIn && vals.checkOut && vals.checkOut < vals.checkIn){ alert('Check-out liegt vor dem Check-in'); return; }
+  const list = S[T.store];
+  if (editing.id){ const it = list.find(x => x.id === editing.id); Object.assign(it, vals); }
+  else list.push(Object.assign({id:uid()}, T.defaults || {}, vals));
+  await save(T.store);
+  closeSheet('editSheet'); renderAll();
+  if (!$('daySheet').hidden) renderDayEvents(currentDay);
+});
+$('editDelete').addEventListener('click', async () => {
+  if (!editing || !editing.id) return;
+  if (!confirm('Eintrag wirklich löschen?')) return;
+  const T = TYPES[editing.type];
+  S[T.store] = S[T.store].filter(x => x.id !== editing.id);
+  await save(T.store); closeSheet('editSheet'); renderAll();
+  if (!$('daySheet').hidden) renderDayEvents(currentDay);
+});
+
+/* ---------- Tag ---------- */
+let currentDay = null;
+function renderDayEvents(d){
+  const ev = eventsOn(d), exp = S.expenses.filter(e => e.date === d);
+  $('dayEvents').innerHTML = (ev.length || exp.length) ? '<div class="list">' +
+    ev.map(e => '<div class="item" data-type="' + e.type + '" data-id="' + e.id + '"><span class="ic">' + ICONS[e.type] + '</span><div class="main"><div class="t">' + esc(e.text) + '</div></div></div>').join('') +
+    exp.map(e => '<div class="item" data-type="expense" data-id="' + e.id + '"><span class="ic">💰</span><div class="main"><div class="t">' + esc(e.desc || e.category) + '</div><div class="s">' + esc(e.category) + '</div></div><div class="amt">' + amountLabel(e) + '</div></div>').join('') + '</div>' : '';
+}
+function openDay(d){
+  currentDay = d; const info = S.days[d] || {};
+  $('dayTitle').textContent = 'Tag ' + (diffDays(S.settings.from, d) + 1) + ' · ' + fmtDay(d);
+  $('dayPlace').value = info.place || ''; $('dayNotes').value = info.notes || '';
+  if (!info.place){ const prev = S.days[addDays(d, -1)]; if (prev && prev.place) $('dayPlace').placeholder = prev.place; else $('dayPlace').placeholder = 'z. B. Jaipur'; }
+  renderDayEvents(d); openSheet('daySheet');
+}
+$('dayEvents').addEventListener('click', e => { const it = e.target.closest('[data-type][data-id]'); if (it) openEdit(it.dataset.type, it.dataset.id); });
+$('dayCancel').addEventListener('click', () => closeSheet('daySheet'));
+$('daySave').addEventListener('click', async () => {
+  const place = $('dayPlace').value.trim(), notes = $('dayNotes').value.trim();
+  if (place || notes) S.days[currentDay] = {place, notes}; else delete S.days[currentDay];
+  await save('days'); closeSheet('daySheet'); renderAll();
+});
+$('dayAddExpense').addEventListener('click', () => openEdit('expense', null, {date:currentDay}));
+
+/* ---------- Einstellungen ---------- */
+function openSettings(){
+  const st = S.settings;
+  $('setTitle').value = st.title || ''; $('setFrom').value = st.from || ''; $('setTo').value = st.to || '';
+  $('setPersons').value = st.persons.join(', ');
+  $('setINR').value = st.rates.INR100 != null ? String(st.rates.INR100).replace('.', ',') : '';
+  $('setEUR').value = st.rates.EUR != null ? String(st.rates.EUR).replace('.', ',') : '';
+  renderBackupInfo(); openSheet('settingsSheet');
+}
+function renderBackupInfo(){
+  const lb = S.settings.lastBackup;
+  $('backupInfo').textContent = lb ? 'Letzte Sicherung: ' + new Date(lb).toLocaleString('de-CH', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Noch keine Sicherung';
+}
+$('btnSettings').addEventListener('click', openSettings);
+$('setCancel').addEventListener('click', () => closeSheet('settingsSheet'));
+$('setSave').addEventListener('click', async () => {
+  const from = $('setFrom').value, to = $('setTo').value;
+  if (from && to && to < from){ alert('Das Enddatum liegt vor dem Startdatum.'); return; }
+  const inr = parseNum($('setINR').value), eur = parseNum($('setEUR').value);
+  if (Number.isNaN(inr) || Number.isNaN(eur)){ alert('Wechselkurs: ungültige Zahl'); return; }
+  Object.assign(S.settings, {title:$('setTitle').value.trim() || 'Indienreise', from, to,
+    persons:$('setPersons').value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean), rates:{INR100:inr, EUR:eur}});
+  await save('settings'); closeSheet('settingsSheet'); renderAll();
+});
+
+/* ---------- Backup ---------- */
+let backupFile = null;
+function prepareBackup(){
+  const data = {app:'indienreise', version:1, exported:new Date().toISOString(), data:{}};
+  KEYS.forEach(k => { data.data[k] = S[k]; });
+  backupFile = new File([JSON.stringify(data, null, 1)], 'indienreise-backup-' + todayISO() + '.json', {type:'application/json'});
+}
+async function markBackup(){ S.settings.lastBackup = new Date().toISOString(); await save('settings'); renderBackupInfo(); renderOverview(); }
+function downloadBackup(){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(backupFile); a.download = backupFile.name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('btnExport').addEventListener('click', () => {
+  if (!backupFile) prepareBackup();
+  if (navigator.canShare && navigator.share && navigator.canShare({files:[backupFile]})){
+    navigator.share({files:[backupFile]}).then(markBackup).catch(err => {
+      if (err && err.name === 'NotAllowedError'){ if (confirm('Datei bereit. Jetzt herunterladen?')){ downloadBackup(); markBackup(); } }
+    });
+  } else { downloadBackup(); markBackup(); }
+});
+$('btnImport').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  let obj;
+  try { obj = JSON.parse(await file.text()); } catch (err){ alert('Die Datei ist kein gültiges Backup.'); return; }
+  if (!obj || obj.app !== 'indienreise' || !obj.data || typeof obj.version !== 'number'){ alert('Das ist kein Backup dieser App.'); return; }
+  if (obj.version > 1){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
+  const d = obj.data, cnt = k => Array.isArray(d[k]) ? d[k].length : 0;
+  const msg = 'Backup vom ' + (obj.exported ? new Date(obj.exported).toLocaleString('de-CH') : '?') + ' laden?\n\n' +
+    cnt('flights') + ' Flüge, ' + cnt('stays') + ' Unterkünfte, ' + cnt('transports') + ' Reisen, ' + cnt('expenses') + ' Ausgaben, ' + cnt('checklist') + ' Checklisten-Punkte.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt.';
+  if (!confirm(msg)) return;
+  let skipped = 0;
+  for (const k of KEYS){
+    if (!(k in d)) continue;
+    if (k === 'settings'){ S.settings = Object.assign(createSettings(), d.settings || {}); S.settings.rates = Object.assign({INR100:null, EUR:null}, (d.settings && d.settings.rates) || {}); if (!Array.isArray(S.settings.persons)) S.settings.persons = []; }
+    else if (k === 'days') S.days = (d.days && typeof d.days === 'object') ? d.days : {};
+    else { const arr = Array.isArray(d[k]) ? d[k] : []; S[k] = arr.filter(x => x && typeof x === 'object' && x.id); skipped += arr.length - S[k].length; }
+    await Storage.set(k, S[k]);
+  }
+  prepareBackup(); renderAll(); renderBackupInfo(); closeSheet('settingsSheet');
+  alert('Backup geladen.' + (skipped ? ' ' + skipped + ' ungültige Einträge übersprungen.' : ''));
+});
+
+/* ---------- Layout (Anhang A3) ---------- */
+function measureBars(){
+  const r = document.documentElement.style;
+  r.setProperty('--topbar-h', document.querySelector('header.topbar').offsetHeight + 'px');
+  r.setProperty('--tabbar-h', document.querySelector('nav.tabbar').offsetHeight + 'px');
+}
+measureBars();
+window.addEventListener('resize', measureBars);
+window.addEventListener('orientationchange', () => setTimeout(measureBars, 150));
+window.addEventListener('pageshow', measureBars);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ measureBars(); renderOverview(); } });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureBars);
+function fixFixedLayoutAfterKeyboard(){
+  window.scrollTo(0, window.scrollY);
+  document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+}
+document.addEventListener('focusout', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(fixFixedLayoutAfterKeyboard, 50);
+});
+
+/* ---------- Version & Start ---------- */
+async function showVersion(){
+  try { const keys = await caches.keys(); const k = keys.find(x => x.indexOf('indienreise-v') === 0);
+    $('versionInfo').textContent = 'Version ' + (k ? k.replace('indienreise-', '') : '–'); } catch (e){}
+}
+window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => setTimeout(showVersion, 1500)).catch(e => console.warn('SW', e));
+  showVersion();
+});
+loadAll().then(() => { prepareBackup(); renderAll(); measureBars(); });
+</script>
+</body>
+</html>
