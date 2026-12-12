@@ -140,6 +140,13 @@ main{padding:12px 14px 24px;}
 .field .chip input{width:20px; height:20px; margin:0; accent-color:var(--green);}
 .field .chip:has(input:checked){border-color:var(--green); background:var(--green-soft);}
 .copyhint{background:var(--green-soft); color:var(--green); border-radius:10px; padding:10px 12px; font-size:14px; margin-bottom:12px;}
+.calcin{font-size:26px !important; font-weight:600;}
+.toolbar{display:flex; gap:8px; margin:0 0 12px;}
+.toolbar .btn{margin-top:0; padding:10px; font-size:15px;}
+.doclist .item{padding:10px 12px;}
+.docthumb{width:44px; height:44px; border-radius:8px; object-fit:cover; background:#EEE9E1; display:flex; align-items:center; justify-content:center; font-size:22px; flex:none;}
+#docView img{max-width:100%; border-radius:10px; display:block; margin:0 auto;}
+#docView iframe{width:100%; border:0; border-radius:10px; background:#fff;}
 .filein{position:absolute; top:0; left:0; opacity:0; width:1px; height:1px;}
 </style>
 </head>
@@ -150,6 +157,7 @@ main{padding:12px 14px 24px;}
     <h1 id="appTitle">Indienreise</h1>
     <div class="sub" id="appSub">Reisedaten fehlen</div>
   </div>
+  <button class="iconbtn" id="btnCalc" aria-label="Rechner INR/CHF">🧮</button>
   <button class="iconbtn" id="btnSettings" aria-label="Einstellungen">⚙︎</button>
 </header>
 
@@ -191,6 +199,48 @@ main{padding:12px 14px 24px;}
     <div id="editForm"></div>
     <button class="btn sec" id="editDuplicate">Duplizieren</button>
     <button class="btn danger" id="editDelete">Eintrag löschen</button>
+  </div>
+</div>
+
+<!-- Rechner INR / CHF -->
+<div class="sheet" id="calcSheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="calcClose">Schliessen</button>
+    <h3>Rechner INR ⇄ CHF</h3>
+    <span style="min-width:80px"></span>
+  </div>
+  <div class="sheet-body">
+    <div class="field"><label for="calcINR">Indische Rupien (INR)</label><input type="text" inputmode="decimal" id="calcINR" placeholder="0" class="calcin"></div>
+    <div style="text-align:center;font-size:22px;color:var(--muted);margin:-4px 0 4px">⇅</div>
+    <div class="field"><label for="calcCHF">Schweizer Franken (CHF)</label><input type="text" inputmode="decimal" id="calcCHF" placeholder="0.00" class="calcin"></div>
+    <div class="hint" id="calcRate"></div>
+    <div class="chips" id="calcQuick"></div>
+  </div>
+</div>
+
+<!-- Dokument ansehen -->
+<div class="sheet" id="docSheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="docClose">Schliessen</button>
+    <h3 id="docTitle">Dokument</h3>
+    <button class="save" id="docShare">Teilen</button>
+  </div>
+  <div class="sheet-body">
+    <div id="docView"></div>
+    <button class="btn danger" id="docDelete">Dokument entfernen</button>
+  </div>
+</div>
+
+<!-- Export bereit (falls das Teilen-Menü einen zweiten Tipp braucht) -->
+<div class="sheet" id="readySheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="readyClose">Schliessen</button>
+    <h3>Datei bereit</h3>
+    <span style="min-width:80px"></span>
+  </div>
+  <div class="sheet-body">
+    <div id="readyInfo" class="hint"></div>
+    <button class="btn" id="readyShare">Teilen / Sichern</button>
   </div>
 </div>
 
@@ -259,8 +309,8 @@ main{padding:12px 14px 24px;}
       <button class="btn sec" id="btnAddPerson">+ Person hinzufügen</button></div>
     <div class="hint">Bei jedem Betrag wählst du «Total (alle)» oder eine dieser Personen. Totale werden gleichmässig aufgeteilt.</div>
     <div class="pair">
-      <div class="field"><label for="setINR">100 INR = CHF</label><input type="text" inputmode="decimal" id="setINR" placeholder="z. B. 0,95"></div>
-      <div class="field"><label for="setEUR">1 EUR = CHF</label><input type="text" inputmode="decimal" id="setEUR" placeholder="z. B. 0,94"></div>
+      <div class="field"><label for="setINR">100 INR = CHF</label><input type="text" inputmode="decimal" id="setINR" placeholder="z. B. 0.95"></div>
+      <div class="field"><label for="setEUR">1 EUR = CHF</label><input type="text" inputmode="decimal" id="setEUR" placeholder="z. B. 0.94"></div>
     </div>
     <div class="hint">Kurse selbst eintragen (z. B. aus der Bank-App). Die App ist offline und ruft keine Kurse ab.</div>
 
@@ -274,7 +324,8 @@ main{padding:12px 14px 24px;}
     <div class="card">
       <h2>Datensicherung</h2>
       <div class="small muted" id="backupInfo">Noch keine Sicherung</div>
-      <button class="btn" id="btnExport">Backup exportieren</button>
+      <button class="btn" id="btnExport">Backup exportieren (ohne Dokumente)</button>
+      <button class="btn" id="btnExportFull" hidden>Backup mit Dokumenten</button>
       <button class="btn sec" id="btnImport">Backup importieren</button>
       <input type="file" id="importFile" class="filein" accept="application/json,.json">
       <div class="hint" style="margin-top:10px">Die Daten liegen nur auf diesem Gerät. Wer das Homescreen-Icon löscht, löscht auch die Daten.</div>
@@ -296,6 +347,14 @@ const Storage = {
     const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
     r.onsuccess = () => res(r.result !== undefined ? r.result : null); r.onerror = () => rej(r.error); });
   }catch(e){ console.error('Storage get', e); return null; } },
+  async del(key){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
+    const r = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).delete(key);
+    r.onsuccess = () => res(true); r.onerror = () => rej(r.error); });
+  }catch(e){ console.error('Storage del', e); return false; } },
+  async keys(){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
+    const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).getAllKeys();
+    r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); });
+  }catch(e){ console.error('Storage keys', e); return []; } },
   async set(key, value){ try{ const db = await idbPromise; return await new Promise((res, rej) => {
     const r = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(value, key);
     r.onsuccess = () => res(true); r.onerror = () => rej(r.error); });
@@ -315,14 +374,25 @@ const diffDays = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
 const fmtDate = (s, opt) => s ? parseISO(s).toLocaleDateString('de-CH', opt || {day:'numeric', month:'short'}) : '';
 const fmtDay = s => s ? parseISO(s).toLocaleDateString('de-CH', {weekday:'short', day:'numeric', month:'short'}) : '';
 const fmtLong = s => s ? parseISO(s).toLocaleDateString('de-CH', {day:'numeric', month:'long', year:'numeric'}) : '';
-const fmtMoney = v => 'CHF ' + (v || 0).toLocaleString('de-CH', {minimumFractionDigits:2, maximumFractionDigits:2});
-const fmtNum = v => (v == null || v === '') ? '' : Number(v).toLocaleString('de-CH', {maximumFractionDigits:2});
+/* Zahlen immer im Schweizer Stil: 1'234.50 (Punkt als Dezimaltrenner, unabhängig von der Geräteeinstellung) */
+function fmtCH(v, minDec, maxDec){
+  v = Number(v) || 0;
+  let t = v.toFixed(maxDec);
+  if (minDec < maxDec) t = t.replace(new RegExp('(\\.\\d{' + minDec + '}\\d*?)0+$'), '$1').replace(/\.$/, '');
+  const neg = t[0] === '-'; if (neg) t = t.slice(1);
+  const [i, d] = t.split('.');
+  return (neg ? '-' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, "'") + (d ? '.' + d : '');
+}
+const fmtMoney = v => 'CHF ' + fmtCH(v, 2, 2);
+const fmtNum = v => (v == null || v === '') ? '' : fmtCH(v, 0, 2);
 function parseNum(s){
   if (s == null) return null;
   s = String(s).trim().replace(/[\s'’]/g, '');
   if (!s) return null;
-  if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-  else s = s.replace(',', '.');
+  if (s.indexOf(',') >= 0 && s.indexOf('.') >= 0){
+    // das letzte Zeichen ist der Dezimaltrenner, das andere die Tausender-Gruppierung
+    if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/,/g, '');
+  } else s = s.replace(',', '.');
   const n = Number(s); return isFinite(n) ? n : NaN;
 }
 
@@ -409,17 +479,17 @@ const TYPES = {
       {k:'from', l:'Von', t:'text', ph:'z. B. Zürich ZRH', pair:'r'}, {k:'to', l:'Nach', t:'text', ph:'z. B. Delhi DEL', pair:'r'},
       {k:'arrDate', l:'Ankunft Datum', t:'date', pair:'e'}, {k:'arrTime', l:'Zeit', t:'time', pair:'e'},
       {k:'airline', l:'Airline', t:'text', pair:'f'}, {k:'flightNo', l:'Flugnummer', t:'text', pair:'f'},
-      {k:'bookingNo', l:'Buchungsnummer', t:'text'}].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}])},
+      {k:'bookingNo', l:'Buchungsnummer', t:'text'}].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}, {k:'docs', l:'Dokumente', t:'docs'}])},
   stay: {label:'Unterkunft', store:'stays', icon:'🏨', defaults:{currency:'CHF', mode:'total'},
     fields:[{k:'name', l:'Name', t:'text', ph:'z. B. Hotel Pearl Palace'}, {k:'place', l:'Ort', t:'text', ph:'z. B. Jaipur'},
       {k:'checkIn', l:'Check-in', t:'date', pair:'d'}, {k:'checkOut', l:'Check-out', t:'date', pair:'d'},
       {k:'address', l:'Adresse', t:'text'}, {k:'phone', l:'Telefon', t:'text', pair:'p'}, {k:'bookingNo', l:'Buchungsnummer', t:'text', pair:'p'}
-    ].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}])},
+    ].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}, {k:'docs', l:'Dokumente', t:'docs'}])},
   transport: {label:'Reise', store:'transports', icon:'🚆', defaults:{type:'Zug', currency:'INR', mode:'total'},
     fields:[{k:'type', l:'Art', t:'select', opts:'transportTypes'},
       {k:'from', l:'Von', t:'text', pair:'r'}, {k:'to', l:'Nach', t:'text', pair:'r'},
       {k:'date', l:'Datum', t:'date', pair:'d'}, {k:'time', l:'Abfahrt', t:'time', pair:'d'},
-      {k:'bookingNo', l:'Buchungs-/Zugnummer', t:'text'}].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}])},
+      {k:'bookingNo', l:'Buchungs-/Zugnummer', t:'text'}].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}, {k:'docs', l:'Dokumente', t:'docs'}])},
   expense: {label:'Tagesausgabe', store:'expenses', icon:'💰', defaults:{category:'Essen & Trinken', currency:'INR', mode:'total'},
     fields:[{k:'date', l:'Datum', t:'date'}, {k:'category', l:'Kategorie', t:'select', opts:'expenseCats'},
       {k:'desc', l:'Beschreibung', t:'text', ph:'z. B. Abendessen'}].concat(COST_FIELDS)},
@@ -592,7 +662,8 @@ function presenceHtml(d){
 function renderPlan(){
   const days = tripDays(), t = todayISO();
   if (!days.length){ $('page-plan').innerHTML = '<div class="card"><div>Der Reiseplan entsteht automatisch aus dem Reisezeitraum.</div><button class="btn" data-action="settings">Reisedaten eintragen</button></div>'; return; }
-  let h = '<div class="hint">Tag antippen, um Ort und Programm einzutragen.</div>';
+  let h = '<div class="toolbar"><button class="btn sec" data-export="plan-pdf">📄 Plan als PDF</button><button class="btn sec" data-export="plan-img">🖼️ Plan als Bild</button></div>' +
+    '<div class="hint">Tag antippen, um Ort und Programm einzutragen.</div>';
   days.forEach((d, i) => {
     const info = S.days[d] || {}, ev = eventsOn(d);
     const exp = S.expenses.filter(e => e.date === d); let es = 0, miss = false;
@@ -676,6 +747,7 @@ function checkGroups(){
 function renderChecklist(){
   const done = S.checklist.filter(x => x.done).length, all = S.checklist.length;
   let h = '<div class="card"><div class="row" style="padding:0"><span><b>' + done + '</b> von ' + all + ' erledigt</span><span class="muted small">' + (all ? Math.round(done / all * 100) : 0) + ' %</span></div><div class="bar"><div style="width:' + (all ? done / all * 100 : 0) + '%;background:var(--green)"></div></div></div>';
+  h += '<div class="toolbar"><button class="btn sec" data-export="check-pdf">📄 Checkliste als PDF</button></div>';
   h += '<div class="hint">Vorlage zum Anpassen. Einreise- und Gesundheitsregeln vor der Reise bei den offiziellen Stellen prüfen. Text antippen zum Bearbeiten.</div>' +
     '<button class="linkbtn" data-list="checkGroups">Gruppen bearbeiten</button>';
   checkGroups().forEach(g => {
@@ -744,6 +816,9 @@ function closeSheet(id){ const s = $(id); s.hidden = true; s.style.top = s.style
 let editing = null;
 function fieldHtml(f, v){
   const id = 'f_' + f.k;
+  if (f.t === 'docs') return '<div class="field"><label>' + esc(f.l) + '</label><div id="docList"></div>' +
+    '<button class="btn sec" id="docAdd" type="button">📎 Dokument anhängen (Foto, PDF …)</button>' +
+    '<input type="file" id="docFile" class="filein" accept="image/*,application/pdf,.pdf"></div>';
   if (f.t === 'who'){
     const ps = S.settings.persons;
     if (!ps.length) return '<div class="hint">Betrag gilt für alle. Reisende unter ⚙︎ erfassen, um Beträge aufzuteilen.</div>';
@@ -756,7 +831,7 @@ function fieldHtml(f, v){
   let inp;
   if (f.t === 'select') inp = '<select id="' + id + '">' + f.opts.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
   else if (f.t === 'textarea') inp = '<textarea id="' + id + '">' + esc(v) + '</textarea>';
-  else if (f.t === 'decimal') inp = '<input type="text" inputmode="decimal" id="' + id + '" value="' + esc(v == null ? '' : String(v).replace('.', ',')) + '" placeholder="0,00">';
+  else if (f.t === 'decimal') inp = '<input type="text" inputmode="decimal" id="' + id + '" value="' + esc(v == null ? '' : String(v)) + '" placeholder="0.00">';
   else inp = '<input type="' + f.t + '" id="' + id + '" value="' + esc(v) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') +
     (f.min ? ' min="' + f.min + '"' : '') + (f.max ? ' max="' + f.max + '"' : '') + '>';
   return '<div class="field"><label for="' + id + '">' + esc(f.l) + '</label>' + inp + '</div>';
@@ -792,19 +867,28 @@ function openEdit(type, id, preset){
     if (type === 'expense' && f.k === 'date'){ c.min = S.settings.from; c.max = S.settings.to; }
     return c;
   });
-  editing = {type, id, fields, item};
+  editing = {type, id, fields, item, docs:(item.docs || []).slice(), addedDocs:[]};
   $('editTitle').textContent = (id ? '' : 'Neu: ') + T.label;
   $('editForm').innerHTML = formHtml(fields, item);
   $('editDelete').hidden = !id;
   $('editDuplicate').hidden = !id || type === 'check';
+  if ($('docList')) renderDocList();
   openSheet('editSheet');
 }
-$('editCancel').addEventListener('click', () => closeSheet('editSheet'));
+$('editCancel').addEventListener('click', () => {
+  // im Formular neu angehängte, aber nicht gesicherte Dokumente wieder entfernen
+  if (editing && editing.addedDocs.length) editing.addedDocs.forEach(id => Storage.del('doc:' + id));
+  closeSheet('editSheet');
+});
 /* Duplizieren: Kopie sofort anlegen und zum Anpassen öffnen */
 $('editDuplicate').addEventListener('click', async () => {
   if (!editing || !editing.id) return;
   const T = TYPES[editing.type], src = S[T.store].find(x => x.id === editing.id); if (!src) return;
   const copy = JSON.parse(JSON.stringify(src)); copy.id = uid();
+  if (Array.isArray(copy.docs) && copy.docs.length){
+    // Dokumente mitkopieren (eigene Kopie, damit Löschen das Original nicht betrifft)
+    copy.docs = await Promise.all(copy.docs.map(async d => { const data = await Storage.get('doc:' + d.id); const nd = Object.assign({}, d, {id:uid()}); if (data) await Storage.set('doc:' + nd.id, data); return nd; }));
+  }
   const list = S[T.store]; list.splice(list.indexOf(src) + 1, 0, copy);
   await save(T.store); renderAll();
   openEdit(editing.type, copy.id);
@@ -816,6 +900,7 @@ $('editSave').addEventListener('click', async () => {
   if (!editing) return;
   const T = TYPES[editing.type], vals = {};
   for (const f of editing.fields){
+    if (f.t === 'docs'){ vals.docs = editing.docs.slice(); continue; }
     if (f.t === 'who'){
       const ps = S.settings.persons;
       if (!ps.length){ vals.mode = 'total'; vals.who = undefined; continue; }
@@ -841,6 +926,11 @@ $('editSave').addEventListener('click', async () => {
   if (editing.id){ target = list.find(x => x.id === editing.id); Object.assign(target, vals); }
   else { target = Object.assign({id:uid()}, T.defaults || {}, vals); list.push(target); }
   if (target.who === undefined) delete target.who;
+  if (target.docs && !target.docs.length) delete target.docs;
+  // im Formular entfernte Dokumente endgültig löschen
+  const keep = (vals.docs || []).map(d => d.id);
+  (editing.item.docs || []).forEach(d => { if (keep.indexOf(d.id) < 0) Storage.del('doc:' + d.id); });
+  editing.addedDocs = [];
   await save(T.store);
   closeSheet('editSheet'); renderAll();
   if (!$('daySheet').hidden) renderDayEvents(currentDay);
@@ -849,6 +939,9 @@ $('editDelete').addEventListener('click', async () => {
   if (!editing || !editing.id) return;
   if (!confirm('Eintrag wirklich löschen?')) return;
   const T = TYPES[editing.type];
+  const gone = S[T.store].find(x => x.id === editing.id);
+  [].concat((gone && gone.docs) || [], editing.docs).forEach(d => Storage.del('doc:' + d.id));
+  editing.addedDocs = [];
   S[T.store] = S[T.store].filter(x => x.id !== editing.id);
   await save(T.store); closeSheet('editSheet'); renderAll();
   if (!$('daySheet').hidden) renderDayEvents(currentDay);
@@ -909,9 +1002,9 @@ function openSettings(){
   $('setSameDates').value = st.sameDates ? '1' : '0';
   pDraft = st.persons.map(n => { const d = st.personDates[n] || {}; return {orig:n, name:n, from:d.from || '', to:d.to || ''}; });
   renderPersonRows();
-  $('setINR').value = st.rates.INR100 != null ? String(st.rates.INR100).replace('.', ',') : '';
-  $('setEUR').value = st.rates.EUR != null ? String(st.rates.EUR).replace('.', ',') : '';
-  renderBackupInfo(); openSheet('settingsSheet');
+  $('setINR').value = st.rates.INR100 != null ? String(st.rates.INR100) : '';
+  $('setEUR').value = st.rates.EUR != null ? String(st.rates.EUR) : '';
+  renderBackupInfo(); openSheet('settingsSheet'); prepareFullBackup();
 }
 function syncPersonDraft(){
   document.querySelectorAll('#personRows .prow').forEach((r, i) => {
@@ -1037,7 +1130,7 @@ $('listSave').addEventListener('click', async () => {
 /* ---------- Backup ---------- */
 let backupFile = null;
 function prepareBackup(){
-  const data = {app:'indienreise', version:3, exported:new Date().toISOString(), data:{}};
+  const data = {app:'indienreise', version:4, exported:new Date().toISOString(), data:{}};
   KEYS.forEach(k => { data.data[k] = S[k]; });
   backupFile = new File([JSON.stringify(data, null, 1)], 'indienreise-backup-' + todayISO() + '.json', {type:'application/json'});
 }
@@ -1060,12 +1153,14 @@ $('importFile').addEventListener('change', async e => {
   let obj;
   try { obj = JSON.parse(await file.text()); } catch (err){ alert('Die Datei ist kein gültiges Backup.'); return; }
   if (!obj || obj.app !== 'indienreise' || !obj.data || typeof obj.version !== 'number'){ alert('Das ist kein Backup dieser App.'); return; }
-  if (obj.version > 3){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
+  if (obj.version > 4){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
   const d = obj.data, cnt = k => Array.isArray(d[k]) ? d[k].length : 0;
   const msg = 'Backup vom ' + (obj.exported ? new Date(obj.exported).toLocaleString('de-CH') : '?') + ' laden?\n\n' +
     cnt('flights') + ' Flüge, ' + cnt('stays') + ' Unterkünfte, ' + cnt('transports') + ' Reisen, ' + cnt('expenses') + ' Ausgaben, ' + cnt('checklist') + ' Checklisten-Punkte.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt.';
-  if (!confirm(msg)) return;
+  const nd = obj.docs ? Object.keys(obj.docs).length : 0;
+  if (!confirm(msg + (nd ? '\n\nEnthält ' + nd + ' Dokument(e).' : ''))) return;
   let skipped = 0;
+  if (nd) for (const id of Object.keys(obj.docs)){ const r = obj.docs[id]; try { await Storage.set('doc:' + id, {name:r.name, type:r.type, size:r.size, data:b64ToBuf(r.data)}); } catch (err){ skipped++; } }
   for (const k of KEYS){
     if (!(k in d)) continue;
     if (k === 'settings') S.settings = normalizeSettings(d.settings);
@@ -1076,6 +1171,290 @@ $('importFile').addEventListener('change', async e => {
   prepareBackup(); renderAll(); renderBackupInfo(); closeSheet('settingsSheet');
   alert('Backup geladen.' + (skipped ? ' ' + skipped + ' ungültige Einträge übersprungen.' : ''));
 });
+
+/* ---------- Teilen-Hilfe (Teilen-Menü, sonst Download; Anhang A5) ---------- */
+let readyFile = null;
+function downloadFile(file){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function shareFile(file, onDone){
+  if (navigator.canShare && navigator.share && navigator.canShare({files:[file]})){
+    navigator.share({files:[file]}).then(() => { if (onDone) onDone(); }).catch(err => {
+      if (err && err.name === 'NotAllowedError'){ readyFile = file; $('readyInfo').textContent = file.name + ' ist bereit.'; openSheet('readySheet'); }
+    });
+  } else { downloadFile(file); if (onDone) onDone(); }
+}
+$('readyShare').addEventListener('click', () => { if (readyFile){ const f = readyFile; closeSheet('readySheet'); shareFile(f); } });
+$('readyClose').addEventListener('click', () => closeSheet('readySheet'));
+
+/* ---------- Rechner INR / CHF ---------- */
+function calcRate(){ return S.settings.rates.INR100 ? S.settings.rates.INR100 / 100 : null; }
+function openCalc(){
+  const r = calcRate();
+  $('calcRate').innerHTML = r ? 'Kurs: 100 INR = ' + fmtCH(r * 100, 2, 4) + ' CHF · 1 CHF = ' + fmtCH(1 / r, 2, 2) + ' INR' :
+    '<span style="color:var(--red)">Kein Kurs eingetragen.</span> <u data-action="settings">Kurs unter ⚙︎ eintragen</u>';
+  $('calcQuick').innerHTML = r ? [100, 500, 1000, 2000, 5000].map(v => '<button class="chip" data-inr="' + v + '" style="border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:7px 12px">' + fmtCH(v, 0, 0) + ' INR</button>').join('') : '';
+  $('calcINR').value = ''; $('calcCHF').value = '';
+  openSheet('calcSheet');
+}
+function calcFrom(which){
+  const r = calcRate(); if (!r) return;
+  if (which === 'INR'){ const n = parseNum($('calcINR').value); $('calcCHF').value = (n == null || Number.isNaN(n)) ? '' : fmtCH(n * r, 2, 2); }
+  else { const n = parseNum($('calcCHF').value); $('calcINR').value = (n == null || Number.isNaN(n)) ? '' : fmtCH(n / r, 0, 0); }
+}
+$('btnCalc').addEventListener('click', openCalc);
+$('calcClose').addEventListener('click', () => closeSheet('calcSheet'));
+$('calcINR').addEventListener('input', () => calcFrom('INR'));
+$('calcCHF').addEventListener('input', () => calcFrom('CHF'));
+$('calcQuick').addEventListener('click', e => { const b = e.target.closest('[data-inr]'); if (!b) return; $('calcINR').value = b.dataset.inr; calcFrom('INR'); });
+$('calcSheet').addEventListener('click', e => { if (e.target.closest('[data-action="settings"]')){ closeSheet('calcSheet'); openSettings(); } });
+
+/* ---------- Dokumente an Buchungen ---------- */
+const fmtSize = b => b > 1048576 ? fmtCH(b / 1048576, 1, 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+function renderDocList(){
+  const el = $('docList'); if (!el || !editing) return;
+  el.innerHTML = editing.docs.length ? '<div class="list doclist" style="margin-bottom:0">' + editing.docs.map(d =>
+    '<div class="item" data-doc="' + d.id + '"><span class="docthumb">' + (/^image\//.test(d.type) ? '🖼️' : /pdf/.test(d.type) ? '📄' : '📎') + '</span>' +
+    '<div class="main"><div class="t">' + esc(d.name) + '</div><div class="s">' + fmtSize(d.size || 0) + '</div></div></div>').join('') + '</div>' : '';
+}
+function readAsArrayBuffer(file){ return file.arrayBuffer ? file.arrayBuffer() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsArrayBuffer(file); }); }
+/* Fotos verkleinern: lange Seite max. 1600 px, JPEG 0.8 */
+function shrinkImage(file){
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => resolve(b), 'image/jpeg', 0.8);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#docAdd')){ $('docFile').click(); return; }
+  const d = e.target.closest('[data-doc]'); if (d) openDoc(d.dataset.doc);
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'docFile') return;
+  const file = e.target.files[0]; e.target.value = ''; if (!file || !editing) return;
+  let blob = file, type = file.type || 'application/octet-stream', name = file.name || 'Dokument';
+  if (/^image\//.test(type) && !/gif|svg/.test(type)){ const sm = await shrinkImage(file); if (sm){ blob = sm; type = 'image/jpeg'; name = name.replace(/\.(heic|heif|png|jpe?g|webp)$/i, '') + '.jpg'; } }
+  if (blob.size > 15 * 1048576 && !confirm('Die Datei ist ' + fmtSize(blob.size) + ' gross. Trotzdem anhängen? (Grosse Dateien machen das Backup schwer.)')) return;
+  const data = await readAsArrayBuffer(blob), id = uid();
+  const ok = await Storage.set('doc:' + id, {name, type, size:blob.size, data});
+  if (!ok){ alert('Das Dokument konnte nicht gespeichert werden (Speicher voll?).'); return; }
+  editing.docs.push({id, name, type, size:blob.size}); editing.addedDocs.push(id);
+  renderDocList();
+});
+let docOpen = null, docFileObj = null, docUrl = null;
+async function openDoc(id){
+  const meta = editing && editing.docs.find(d => d.id === id); if (!meta) return;
+  const rec = await Storage.get('doc:' + id);
+  if (!rec){ alert('Dokument nicht gefunden.'); return; }
+  docOpen = id; docFileObj = new File([rec.data], rec.name, {type:rec.type});
+  if (docUrl) URL.revokeObjectURL(docUrl); docUrl = URL.createObjectURL(docFileObj);
+  $('docTitle').textContent = rec.name;
+  $('docView').innerHTML = /^image\//.test(rec.type) ? '<img src="' + docUrl + '" alt="">' :
+    /pdf/.test(rec.type) ? '<iframe src="' + docUrl + '" title="PDF"></iframe><div class="hint">Mehrseitige PDFs am besten über «Teilen» öffnen.</div>' :
+    '<div class="card">' + esc(rec.name) + '<div class="small muted">' + fmtSize(rec.size || 0) + '</div></div>';
+  openSheet('docSheet');
+  const fr = $('docView').querySelector('iframe');
+  if (fr) fr.style.height = Math.max(300, $('docSheet').clientHeight - 200) + 'px';
+}
+$('docClose').addEventListener('click', () => closeSheet('docSheet'));
+$('docShare').addEventListener('click', () => { if (docFileObj) shareFile(docFileObj); });
+$('docDelete').addEventListener('click', () => {
+  if (!editing || !docOpen || !confirm('Dokument entfernen? (wird beim Sichern des Eintrags endgültig gelöscht)')) return;
+  editing.docs = editing.docs.filter(d => d.id !== docOpen);
+  if (editing.addedDocs.indexOf(docOpen) >= 0){ Storage.del('doc:' + docOpen); editing.addedDocs = editing.addedDocs.filter(x => x !== docOpen); }
+  closeSheet('docSheet'); renderDocList();
+});
+
+/* ---------- Export: Seiten auf Canvas zeichnen, als PDF (JPEG-Seiten) oder Bild ---------- */
+const FONT = "'Aptos','Segoe UI',system-ui,-apple-system,sans-serif";
+const PAGE_W = 1240, PAGE_H = 1754, M = 80;   // A4 bei 150 dpi
+function wrap(ctx, text, maxW){
+  const out = [];
+  String(text || '').split('\n').forEach(par => {
+    let line = '';
+    par.split(/\s+/).forEach(w => {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width <= maxW || !line) line = t; else { out.push(line); line = w; }
+    });
+    out.push(line);
+  });
+  return out;
+}
+/* Ein Block = {h(ctx, w), draw(ctx, x, y, w)}; Layout verteilt Blöcke auf Seiten */
+function layoutPages(blocks, pageH){
+  const pages = [];
+  let c = null, ctx = null, y = 0;
+  const newPage = () => {
+    c = document.createElement('canvas'); c.width = PAGE_W; c.height = pageH; ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height); ctx.textBaseline = 'top';
+    pages.push({c, ctx}); y = M;
+  };
+  newPage();
+  blocks.forEach(b => {
+    const h = b.h(ctx, PAGE_W - 2 * M);
+    if (y + h > pageH - M && y > M) newPage();
+    b.draw(ctx, M, y, PAGE_W - 2 * M); y += h;
+  });
+  pages.forEach((p, i) => { if (pages.length > 1){ p.ctx.font = '22px ' + FONT; p.ctx.fillStyle = '#999'; p.ctx.textAlign = 'right'; p.ctx.fillText((i + 1) + ' / ' + pages.length, PAGE_W - M, pageH - M + 30); p.ctx.textAlign = 'left'; } });
+  return {pages, lastY:y};
+}
+function textBlock(text, size, opts){
+  opts = opts || {};
+  const font = (opts.bold ? '700 ' : '400 ') + size + 'px ' + FONT, lh = Math.round(size * 1.35), indent = opts.indent || 0;
+  let lines = null;
+  return {
+    h(ctx, w){ ctx.font = font; lines = wrap(ctx, text, w - indent); return lines.length * lh + (opts.after || 0); },
+    draw(ctx, x, y){ ctx.font = font; ctx.fillStyle = opts.color || '#1F1D1A'; lines.forEach((l, i) => ctx.fillText(l, x + indent, y + i * lh)); }
+  };
+}
+function spacer(h){ return {h: () => h, draw(){}}; }
+function headerBlocks(title, sub){
+  return [
+    {h: () => 8, draw(ctx, x, y, w){ ctx.fillStyle = '#D9661F'; ctx.fillRect(x, y, w, 8); }},
+    spacer(24), textBlock(title, 52, {bold:true}), spacer(6), textBlock(sub, 26, {color:'#6F6A63'}), spacer(30)
+  ];
+}
+function dayBlock(d, i){
+  const info = S.days[d] || {}, ev = eventsOn(d), exp = S.expenses.filter(e => e.date === d);
+  let es = 0; exp.forEach(e => { const v = chf(e); if (v != null) es += v; });
+  const rows = [];
+  const place = dayPlace(info);
+  if (info.split && info.parts) PARTS.forEach(([k, l]) => { const p = info.parts[k] || {}; if (p.place || p.notes) rows.push({b:l + ':', t:[p.place, p.notes].filter(Boolean).join(' – ')}); });
+  else if (info.notes) rows.push({b:'', t:info.notes});
+  const pres = presentOn(d); if (pres && pres.length !== S.settings.persons.length) rows.push({b:'Unterwegs:', t:pres.join(', ') || 'niemand'});
+  ev.forEach(e => rows.push({b:{flight:'Flug', stay:'Hotel', transport:'Reise'}[e.type] + ':', t:e.text}));
+  if (exp.length) rows.push({b:'Ausgaben:', t:fmtMoney(es)});
+  const pad = 22, headH = 52, gap = 18;
+  let laid = null;
+  return {
+    h(ctx, w){
+      laid = rows.map(r => { ctx.font = '700 25px ' + FONT; const bw = r.b ? ctx.measureText(r.b + ' ').width : 0; ctx.font = '400 25px ' + FONT; return {r, bw, lines:wrap(ctx, r.t, w - 2 * pad - bw)}; });
+      const body = laid.reduce((a, l) => a + l.lines.length * 34 + 4, 0);
+      return headH + (place ? 46 : 0) + body + pad + gap;
+    },
+    draw(ctx, x, y, w){
+      const h = this.h(ctx, w) - gap;
+      ctx.fillStyle = '#F7F5F1'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#D9661F'; ctx.fillRect(x, y, 8, h);
+      ctx.fillStyle = '#1F1D1A'; ctx.font = '700 30px ' + FONT; ctx.fillText('Tag ' + (i + 1), x + pad, y + 14);
+      ctx.font = '400 26px ' + FONT; ctx.fillStyle = '#6F6A63'; ctx.textAlign = 'right'; ctx.fillText(fmtDay(d), x + w - pad, y + 16); ctx.textAlign = 'left';
+      let yy = y + headH;
+      if (place){ ctx.font = '700 34px ' + FONT; ctx.fillStyle = '#1F1D1A'; ctx.fillText(place, x + pad, yy); yy += 46; }
+      laid.forEach(l => {
+        l.lines.forEach((ln, j) => {
+          if (j === 0 && l.r.b){ ctx.font = '700 25px ' + FONT; ctx.fillStyle = '#D9661F'; ctx.fillText(l.r.b, x + pad, yy); }
+          ctx.font = '400 25px ' + FONT; ctx.fillStyle = '#1F1D1A'; ctx.fillText(ln, x + pad + l.bw, yy); yy += 34;
+        });
+        yy += 4;
+      });
+    }
+  };
+}
+function planBlocks(){
+  const st = S.settings, days = tripDays();
+  const sub = fmtLong(st.from) + ' – ' + fmtLong(st.to) + ' · ' + days.length + ' Tage' + (st.persons.length ? ' · ' + st.persons.join(', ') : '');
+  return headerBlocks(st.title || 'Indienreise', sub).concat(days.map((d, i) => dayBlock(d, i)));
+}
+function checkBlocks(){
+  const done = S.checklist.filter(x => x.done).length;
+  const blocks = headerBlocks('Checkliste – ' + (S.settings.title || 'Indienreise'), done + ' von ' + S.checklist.length + ' erledigt · Stand ' + fmtLong(todayISO()));
+  checkGroups().forEach(g => {
+    const items = S.checklist.filter(x => (x.group || 'Sonstiges') === g); if (!items.length) return;
+    blocks.push(spacer(14), textBlock(g.toUpperCase(), 26, {bold:true, color:'#D9661F', after:10}));
+    items.forEach(x => {
+      const tb = textBlock(x.text, 27, {indent:56, color:x.done ? '#8A847C' : '#1F1D1A'});
+      blocks.push({h: (ctx, w) => Math.max(40, tb.h(ctx, w)) + 10, draw(ctx, X, y, w){
+        ctx.strokeStyle = x.done ? '#138A5E' : '#6F6A63'; ctx.lineWidth = 3; ctx.strokeRect(X + 4, y + 2, 30, 30);
+        if (x.done){ ctx.strokeStyle = '#138A5E'; ctx.beginPath(); ctx.moveTo(X + 10, y + 17); ctx.lineTo(X + 17, y + 25); ctx.lineTo(X + 30, y + 8); ctx.stroke(); }
+        tb.draw(ctx, X, y, w);
+      }});
+    });
+  });
+  return blocks;
+}
+/* Minimaler PDF-Writer: jede Seite ein JPEG (DCTDecode), A4 */
+function dataUrlBytes(u){ const b = atob(u.split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+function buildPdf(canvases){
+  const enc = new TextEncoder(), parts = [], offsets = [];
+  let len = 0;
+  const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(n + ' 0 obj\n'); body(); push('\nendobj\n'); };
+  const n = canvases.length, W = 595.28, H = 841.89;
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => push('<< /Type /Pages /Count ' + n + ' /Kids [' + canvases.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] >>'));
+  canvases.forEach((c, i) => {
+    const pg = 3 + i * 3, ct = pg + 1, im = pg + 2;
+    const jpg = dataUrlBytes(c.toDataURL('image/jpeg', 0.85));
+    const h = H * (c.height / PAGE_H);
+    const stream = 'q ' + W + ' 0 0 ' + h.toFixed(2) + ' 0 ' + (H - h).toFixed(2) + ' cm /Im0 Do Q';
+    obj(pg, () => push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>'));
+    obj(ct, () => { push('<< /Length ' + stream.length + ' >>\nstream\n'); push(stream); push('\nendstream'); });
+    obj(im, () => { push('<< /Type /XObject /Subtype /Image /Width ' + c.width + ' /Height ' + c.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n'); push(jpg); push('\nendstream'); });
+  });
+  const total = 3 + n * 3, xref = len;
+  let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let i = 1; i < total; i++) x += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+  return new Blob(parts, {type:'application/pdf'});
+}
+const slug = s => (s || 'indienreise').toLowerCase().replace(/[äÄ]/g, 'ae').replace(/[öÖ]/g, 'oe').replace(/[üÜ]/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function exportPdf(blocks, name){
+  const {pages} = layoutPages(blocks, PAGE_H);
+  return new File([buildPdf(pages.map(p => p.c))], name + '.pdf', {type:'application/pdf'});
+}
+function exportImage(blocks, name){
+  const maxH = Math.floor(16000000 / PAGE_W);          // iOS-Grenze für Canvas-Fläche
+  const {pages, lastY} = layoutPages(blocks, maxH);
+  if (pages.length > 1){ alert('Der Plan ist zu lang für ein einzelnes Bild. Bitte als PDF exportieren.'); return null; }
+  const out = document.createElement('canvas'); out.width = PAGE_W; out.height = Math.ceil(lastY + M);
+  out.getContext('2d').drawImage(pages[0].c, 0, 0);
+  return new File([dataUrlBytes(out.toDataURL('image/png'))], name + '.png', {type:'image/png'});
+}
+/* synchron im Tipp-Handler, damit das Teilen-Menü erlaubt ist */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-export]'); if (!b) return;
+  const kind = b.dataset.export, base = slug(S.settings.title);
+  try {
+    let f = null;
+    if (kind === 'plan-pdf') f = exportPdf(planBlocks(), base + '-plan');
+    else if (kind === 'plan-img') f = exportImage(planBlocks(), base + '-plan');
+    else if (kind === 'check-pdf') f = exportPdf(checkBlocks(), base + '-checkliste');
+    if (f) shareFile(f);
+  } catch (err){ console.error(err); alert('Export fehlgeschlagen: ' + err.message); }
+});
+
+/* ---------- Backup mit Dokumenten ---------- */
+let backupFileFull = null;
+function bufToB64(buf){ const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); }
+function b64ToBuf(b){ const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
+function allDocIds(){ const ids = []; ['flights', 'stays', 'transports'].forEach(k => S[k].forEach(it => (it.docs || []).forEach(d => ids.push(d.id)))); return ids; }
+async function prepareFullBackup(){
+  const ids = allDocIds();
+  $('btnExportFull').hidden = !ids.length; backupFileFull = null;
+  if (!ids.length) return;
+  $('btnExportFull').disabled = true; $('btnExportFull').textContent = 'Backup mit Dokumenten wird vorbereitet …';
+  const docs = {}; let size = 0;
+  for (const id of ids){ const r = await Storage.get('doc:' + id); if (r){ docs[id] = {name:r.name, type:r.type, size:r.size, data:bufToB64(r.data)}; size += r.size || 0; } }
+  const data = {app:'indienreise', version:4, exported:new Date().toISOString(), data:{}, docs};
+  KEYS.forEach(k => { data.data[k] = S[k]; });
+  backupFileFull = new File([JSON.stringify(data)], 'indienreise-backup-mit-dokumenten-' + todayISO() + '.json', {type:'application/json'});
+  $('btnExportFull').disabled = false; $('btnExportFull').textContent = 'Backup mit Dokumenten (' + ids.length + ', ' + fmtSize(backupFileFull.size) + ')';
+}
+$('btnExportFull').addEventListener('click', () => { if (backupFileFull) shareFile(backupFileFull, markBackup); });
+/* nicht mehr referenzierte Dokumente aufräumen (z. B. nach Absturz während des Bearbeitens) */
+async function cleanupDocs(){
+  const used = new Set(allDocIds()), keys = await Storage.keys();
+  keys.filter(k => typeof k === 'string' && k.indexOf('doc:') === 0 && !used.has(k.slice(4))).forEach(k => Storage.del(k));
+}
 
 /* ---------- Layout (Anhang A3) ---------- */
 function measureBars(){
@@ -1109,7 +1488,7 @@ window.addEventListener('load', () => {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => setTimeout(showVersion, 1500)).catch(e => console.warn('SW', e));
   showVersion();
 });
-loadAll().then(() => { prepareBackup(); renderAll(); measureBars(); });
+loadAll().then(() => { prepareBackup(); renderAll(); measureBars(); setTimeout(cleanupDocs, 3000); });
 </script>
 </body>
 </html>
