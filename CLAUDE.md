@@ -18,16 +18,16 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - `settings`: {title, from, to (ISO-Datum, Gesamtreise), persons: [Namen], rates: {INR100 (CHF für 100 INR), EUR (CHF für 1 EUR)}, lastBackup (ISO),
   sameDates (bool, v2), personDates: {Name: {from, to}} (v2), expenseCats / transportTypes / checkGroups: [Namen] oder null = Standard (v2)}
 - `days`: {"YYYY-MM-DD": {place, notes, split (bool, v3), parts: {am, pm, eve: {place, notes}} (v3)}}
-- `flights`: [{id, date, time, from, to, arrDate, arrTime, airline, flightNo, bookingNo, amount, currency, mode, notes}]
-- `stays`: [{id, name, place, checkIn, checkOut, address, phone, bookingNo, amount, currency, mode, notes}]
-- `transports`: [{id, type, from, to, date, time, bookingNo, amount, currency, mode, notes}]
-- `expenses`: [{id, date, category, desc, amount, currency, mode}] (gelten immer als bezahlt)
+- `flights`: [{id, date, time, from, to, arrDate, arrTime, airline, flightNo, bookingNo, amount, currency, mode, who, notes}]
+- `stays`: [{id, name, place, checkIn, checkOut, address, phone, bookingNo, amount, currency, mode, who, notes}]
+- `transports`: [{id, type, from, to, date, time, bookingNo, amount, currency, mode, who, notes}]
+- `expenses`: [{id, date, category, desc, amount, currency, mode, who}] (gelten immer als bezahlt)
 - `checklist`: [{id, group, text, done}] – beim ersten Start aus Vorlage CHECK_TEMPLATE
 
 ## Fachregeln
 - Hauptwährung CHF; Erfassung in CHF/INR/EUR, Kurse manuell (offline, kein Kursabruf)
-- `mode`: `total` = gemeinsam (gleichmässig auf alle Reisenden verteilt), `p:<Name>` = gehört dieser Person. Alt (v1): `pp` = pro Person (× Anzahl Reisende), bleibt lesbar, wird nicht mehr angeboten
-- Person umbenennen → `p:<Name>` wird nachgeführt; Person entfernen → ihre Beträge werden nach Rückfrage `total`
+- «Betrag gilt für»: Häkchen pro Reisender, standardmässig alle (v4). Gespeichert: `mode:'total'` (alle) oder `mode:'sel'` + `who:[Namen]`; Betrag wird gleichmässig auf die Angehakten verteilt. Alt lesbar: `p:<Name>` (v2, = who [Name]), `pp` (v1, × Anzahl Reisende; beim Bearbeiten Hinweis, wird als Total gespeichert)
+- Person umbenennen → `who`/`p:` werden nachgeführt; Person entfernen → nach Rückfrage aus `who` gestrichen, leer → `total`
 - Reisedaten: für alle gleich oder pro Person (`sameDates=false`); beim Umschalten werden leere Personendaten mit from/to vorbelegt. Gesamtreise wird auf die Personendaten erweitert. Plan zeigt, wer an einem Tag unterwegs ist, wenn nicht alle
 - Tagesausgaben: Datum nur innerhalb from..to (min/max am Feld + Prüfung beim Sichern)
 - Kategorien, Reisearten, Checklisten-Gruppen sind bearbeitbar (Listen-Editor); Umbenennen zieht bestehende Einträge nach; gelöschte Kategorie/Art bleibt am Eintrag, gelöschte Gruppe löscht ihre Punkte (Rückfrage)
@@ -37,12 +37,12 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - Formulare generisch aus `TYPES` (Felddefinitionen) – neue Felder dort ergänzen, immer optional
 
 ## Backup
-JSON `{app:'indienreise', version:2, exported, data:{<alle Keys>}}` (v1 und v2 importierbar), Export übers Teilen-Menü, Import ersetzt nach Rückfrage. Erinnerung auf Übersicht, wenn letzte Sicherung > 14 Tage.
+JSON `{app:'indienreise', version:3, exported, data:{<alle Keys>}}` (v1–v3 importierbar), Export übers Teilen-Menü, Import ersetzt nach Rückfrage. Erinnerung auf Übersicht, wenn letzte Sicherung > 14 Tage.
 
 ## Bewusst nicht enthalten
 Sync zwischen Geräten, Push, Live-Wechselkurse (alle brauchen Server/Netz).
 - «bezahlt»-Checkbox und Bezahlt/Offen-Auswertung (v2 entfernt, auf Wunsch). Altes Feld `paid` kann in Daten noch vorkommen, wird ignoriert. Nicht wieder einbauen.
-- «pro Person» als Auswahl bei Beträgen (v2 ersetzt durch Total oder einzelne Person).
+- «pro Person» als Auswahl bei Beträgen (ersetzt, seit v4 Häkchen pro Reisender).
 
 ## iOS-Erkenntnisse
 - Mehrere Sheets übereinander: z-index beim Öffnen hochzählen (openSheet), sonst verdeckt ein früher im DOM stehendes Sheet das neue (v3-Fix: Listen aus Einstellungen, Formular aus Tag-Sheet)

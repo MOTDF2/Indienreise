@@ -389,19 +389,12 @@ function templateChecklist(){
 const CUR_OPTS = [['CHF', 'CHF'], ['INR', 'INR (Rupien)'], ['EUR', 'EUR']];
 const COST_FIELDS = [
   {k:'amount', l:'Betrag', t:'decimal', pair:'a'}, {k:'currency', l:'Währung', t:'select', opts:CUR_OPTS, pair:'a'},
-  {k:'mode', l:'Betrag gilt für', t:'select', opts:'modes'}
+  {k:'mode', l:'Betrag gilt für', t:'who'}
 ];
 const EXP_CATS = ['Essen & Trinken', 'Eintritte & Touren', 'Lokaler Transport', 'Shopping', 'Trinkgeld', 'Gesundheit', 'Sonstiges'];
 const TRANS_TYPES = ['Zug', 'Bus', 'Inlandflug', 'Taxi / Rikscha', 'Auto mit Fahrer', 'Boot / Fähre', 'Sonstiges'];
 const expenseCats = () => Array.isArray(S.settings.expenseCats) ? S.settings.expenseCats : EXP_CATS;
 const transportTypes = () => Array.isArray(S.settings.transportTypes) ? S.settings.transportTypes : TRANS_TYPES;
-/* Auswahl «Betrag gilt für»: Total oder eine erfasste Person; alter Wert 'pp' (v1) bleibt lesbar */
-function modeOpts(cur){
-  const o = [['total', 'Total (alle Reisenden)']].concat(S.settings.persons.map(p => ['p:' + p, p]));
-  if (cur === 'pp') o.push(['pp', 'pro Person (alt)']);
-  else if (cur && cur.indexOf('p:') === 0 && S.settings.persons.indexOf(cur.slice(2)) < 0) o.push([cur, cur.slice(2) + ' (nicht mehr erfasst)']);
-  return o;
-}
 const withCurrent = (list, cur) => (cur && list.indexOf(cur) < 0 ? list.concat([cur]) : list).map(x => [x, x]);
 
 const TYPES = {
@@ -457,16 +450,23 @@ function chf(item){
   const r = rateOf(item.currency); if (r == null) return null;
   return item.amount * r * (item.mode === 'pp' ? personCount() : 1);
 }
-/* Person, der ein Betrag allein gehört (sonst null = wird auf alle aufgeteilt) */
-function ownerOf(item){
+/* Personen, auf die ein Betrag aufgeteilt wird; null = alle Reisenden.
+   Gespeichert: mode 'total' (alle) oder 'sel' + who:[Namen]; alt: 'p:<Name>' (v2), 'pp' (v1) */
+function rawWho(item){
   const m = item.mode || '';
-  if (m.indexOf('p:') === 0){ const n = m.slice(2); if (S.settings.persons.indexOf(n) >= 0) return n; }
+  if (m === 'sel' && Array.isArray(item.who)) return item.who.slice();
+  if (m.indexOf('p:') === 0) return [m.slice(2)];
   return null;
 }
+function whoOf(item){
+  const w = rawWho(item); if (!w) return null;
+  const ps = S.settings.persons, f = w.filter(n => ps.indexOf(n) >= 0);
+  return (!f.length || f.length === ps.length) ? null : f;
+}
 function modeLabel(item){
-  const m = item.mode || 'total';
-  if (m === 'pp') return 'pro Person';
-  if (m.indexOf('p:') === 0) return m.slice(2);
+  if (item.mode === 'pp') return 'pro Person';
+  const w = whoOf(item);
+  if (w) return w.join(', ');
   return S.settings.persons.length > 1 ? 'alle' : '';
 }
 function amountLabel(item){
@@ -482,7 +482,7 @@ function costSummary(){
   let total = 0, shared = 0, missing = 0;
   const rows = cats.map(([k, l]) => {
     let sum = 0;
-    S[k].forEach(it => { const v = chf(it); if (v == null){ missing++; return; } sum += v; const o = ownerOf(it); if (o) own[o] += v; else shared += v; });
+    S[k].forEach(it => { const v = chf(it); if (v == null){ missing++; return; } sum += v; const w = whoOf(it); if (w) w.forEach(n => { own[n] += v / w.length; }); else shared += v; });
     total += sum; return {k, l, sum};
   });
   const perPerson = persons.map(p => ({name:p, own:own[p], share:shared / persons.length, total:own[p] + shared / persons.length}));
@@ -738,6 +738,14 @@ function closeSheet(id){ const s = $(id); s.hidden = true; s.style.top = s.style
 let editing = null;
 function fieldHtml(f, v){
   const id = 'f_' + f.k;
+  if (f.t === 'who'){
+    const ps = S.settings.persons;
+    if (!ps.length) return '<div class="hint">Betrag gilt für alle. Reisende unter ⚙︎ erfassen, um Beträge aufzuteilen.</div>';
+    const w = editing && editing.item ? (whoOf(editing.item) || ps) : ps;
+    return '<div class="field"><label>' + esc(f.l) + '</label><div class="list" style="margin:0">' +
+      ps.map((n, i) => '<label class="check" style="cursor:pointer;align-items:center"><input type="checkbox" class="who-cb" value="' + esc(n) + '"' + (w.indexOf(n) >= 0 ? ' checked' : '') + '><span class="txt">' + esc(n) + '</span></label>').join('') + '</div>' +
+      (editing && editing.item && editing.item.mode === 'pp' ? '<div class="hint" style="color:var(--red)">Alter Eintrag «pro Person»: Beim Sichern gilt der Betrag als Total für die angehakten Personen. Betrag bei Bedarf anpassen.</div>' : '') + '</div>';
+  }
   if (f.t === 'cb') return '<div class="field cb"><label><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '>' + esc(f.l) + '</label></div>';
   let inp;
   if (f.t === 'select') inp = '<select id="' + id + '">' + f.opts.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
@@ -757,7 +765,6 @@ function formHtml(fields, item){
   return h;
 }
 function optsFor(f, cur){
-  if (f.opts === 'modes') return modeOpts(cur);
   if (f.opts === 'expenseCats') return withCurrent(expenseCats(), cur);
   if (f.opts === 'transportTypes') return withCurrent(transportTypes(), cur);
   if (f.opts === 'checkGroups') return withCurrent(checkGroups(), cur);
@@ -779,7 +786,7 @@ function openEdit(type, id, preset){
     if (type === 'expense' && f.k === 'date'){ c.min = S.settings.from; c.max = S.settings.to; }
     return c;
   });
-  editing = {type, id, fields};
+  editing = {type, id, fields, item};
   $('editTitle').textContent = (id ? '' : 'Neu: ') + T.label;
   $('editForm').innerHTML = formHtml(fields, item);
   $('editDelete').hidden = !id;
@@ -790,6 +797,14 @@ $('editSave').addEventListener('click', async () => {
   if (!editing) return;
   const T = TYPES[editing.type], vals = {};
   for (const f of editing.fields){
+    if (f.t === 'who'){
+      const ps = S.settings.persons;
+      if (!ps.length){ vals.mode = 'total'; vals.who = undefined; continue; }
+      const sel = [...document.querySelectorAll('#editForm .who-cb')].filter(c => c.checked).map(c => c.value);
+      if (!sel.length){ alert('Bitte mindestens eine Person anhaken.'); return; }
+      if (sel.length === ps.length){ vals.mode = 'total'; vals.who = undefined; } else { vals.mode = 'sel'; vals.who = sel; }
+      continue;
+    }
     const el = $('f_' + f.k);
     if (f.t === 'cb') vals[f.k] = el.checked;
     else if (f.t === 'decimal'){ const n = parseNum(el.value); if (Number.isNaN(n)){ alert(f.l + ': ungültige Zahl'); return; } vals[f.k] = n; }
@@ -803,8 +818,10 @@ $('editSave').addEventListener('click', async () => {
   }
   if (editing.type === 'stay' && vals.checkIn && vals.checkOut && vals.checkOut < vals.checkIn){ alert('Check-out liegt vor dem Check-in'); return; }
   const list = S[T.store];
-  if (editing.id){ const it = list.find(x => x.id === editing.id); Object.assign(it, vals); }
-  else list.push(Object.assign({id:uid()}, T.defaults || {}, vals));
+  let target;
+  if (editing.id){ target = list.find(x => x.id === editing.id); Object.assign(target, vals); }
+  else { target = Object.assign({id:uid()}, T.defaults || {}, vals); list.push(target); }
+  if (target.who === undefined) delete target.who;
   await save(T.store);
   closeSheet('editSheet'); renderAll();
   if (!$('daySheet').hidden) renderDayEvents(currentDay);
@@ -933,14 +950,15 @@ $('setSave').addEventListener('click', async () => {
   const kept = rows.map(d => d.orig).filter(Boolean);
   const removed = S.settings.persons.filter(n => kept.indexOf(n) < 0);
   let affected = 0;
-  COST_STORES.forEach(k => S[k].forEach(it => { if (it.mode && removed.indexOf(it.mode.slice(2)) >= 0 && it.mode.indexOf('p:') === 0) affected++; }));
-  if (affected && !confirm(affected + ' Betrag/Beträge von ' + removed.join(', ') + ' werden auf «Total (alle)» umgestellt. Fortfahren?')) return;
+  COST_STORES.forEach(k => S[k].forEach(it => { const w = rawWho(it); if (w && w.some(n => removed.indexOf(n) >= 0)) affected++; }));
+  if (affected && !confirm(affected + ' Betrag/Beträge sind ' + removed.join(', ') + ' zugeordnet. Sie werden auf die übrigen Personen (oder alle) verteilt. Fortfahren?')) return;
   const changed = new Set();
   COST_STORES.forEach(k => S[k].forEach(it => {
-    if (!it.mode || it.mode.indexOf('p:') !== 0) return;
-    const n = it.mode.slice(2);
-    if (renames[n]){ it.mode = 'p:' + renames[n]; changed.add(k); }
-    else if (removed.indexOf(n) >= 0){ it.mode = 'total'; changed.add(k); }
+    const w = rawWho(it); if (!w) return;
+    const nw = w.filter(n => removed.indexOf(n) < 0).map(n => renames[n] || n);
+    if (nw.length === w.length && nw.every((n, i) => n === w[i]) && it.mode === 'sel') return;
+    if (nw.length){ it.mode = 'sel'; it.who = nw; } else { it.mode = 'total'; delete it.who; }
+    changed.add(k);
   }));
   const personDates = {};
   rows.forEach(d => { personDates[d.name] = same ? (S.settings.personDates[d.orig] || {from:d.from, to:d.to}) : {from:d.from, to:d.to}; });
@@ -1000,7 +1018,7 @@ $('listSave').addEventListener('click', async () => {
 /* ---------- Backup ---------- */
 let backupFile = null;
 function prepareBackup(){
-  const data = {app:'indienreise', version:2, exported:new Date().toISOString(), data:{}};
+  const data = {app:'indienreise', version:3, exported:new Date().toISOString(), data:{}};
   KEYS.forEach(k => { data.data[k] = S[k]; });
   backupFile = new File([JSON.stringify(data, null, 1)], 'indienreise-backup-' + todayISO() + '.json', {type:'application/json'});
 }
@@ -1023,7 +1041,7 @@ $('importFile').addEventListener('change', async e => {
   let obj;
   try { obj = JSON.parse(await file.text()); } catch (err){ alert('Die Datei ist kein gültiges Backup.'); return; }
   if (!obj || obj.app !== 'indienreise' || !obj.data || typeof obj.version !== 'number'){ alert('Das ist kein Backup dieser App.'); return; }
-  if (obj.version > 2){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
+  if (obj.version > 3){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
   const d = obj.data, cnt = k => Array.isArray(d[k]) ? d[k].length : 0;
   const msg = 'Backup vom ' + (obj.exported ? new Date(obj.exported).toLocaleString('de-CH') : '?') + ' laden?\n\n' +
     cnt('flights') + ' Flüge, ' + cnt('stays') + ' Unterkünfte, ' + cnt('transports') + ' Reisen, ' + cnt('expenses') + ' Ausgaben, ' + cnt('checklist') + ' Checklisten-Punkte.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt.';
