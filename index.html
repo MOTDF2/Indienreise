@@ -58,6 +58,7 @@ main{padding:12px 14px 24px;}
 .small{font-size:13px;}
 .row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:6px 0;}
 .row + .row{border-top:1px solid var(--line);}
+.row > b:last-child{white-space:nowrap;}
 .warn{background:#FFF4D6; color:#7A5600; border-radius:10px; padding:10px 12px; font-size:14px; margin-bottom:12px;}
 .hint{font-size:13px; color:var(--muted); margin:4px 2px 12px;}
 
@@ -69,9 +70,6 @@ main{padding:12px 14px 24px;}
 .item .t{font-weight:600; overflow:hidden; text-overflow:ellipsis;}
 .item .s{font-size:13px; color:var(--muted);}
 .item .amt{text-align:right; font-weight:600; white-space:nowrap;}
-.badge{display:inline-block; font-size:11px; padding:2px 7px; border-radius:20px; font-weight:600; margin-top:2px;}
-.badge.paid{background:var(--green-soft); color:var(--green);}
-.badge.open{background:var(--accent-soft); color:var(--accent);}
 .empty{padding:22px 16px; text-align:center; color:var(--muted);}
 
 .day{background:var(--surface); border-radius:var(--radius); padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 2px rgba(0,0,0,.05);}
@@ -123,6 +121,14 @@ main{padding:12px 14px 24px;}
 .field.cb input{width:24px; height:24px; accent-color:var(--green);}
 .pair{display:flex; gap:10px;}
 .pair .field{flex:1; min-width:0;}
+.lrow{display:flex; gap:8px; align-items:center; margin-bottom:8px;}
+.lrow input{flex:1; min-width:0; border:1px solid var(--line); border-radius:10px; padding:11px 12px; background:var(--surface); min-height:46px; -webkit-appearance:none;}
+.delbtn{border:0; background:#F6E3E0; color:var(--red); width:42px; height:42px; border-radius:10px; font-size:18px; flex:none;}
+.prow{background:var(--surface); border-radius:12px; padding:10px; margin-bottom:8px; border:1px solid var(--line);}
+.prow .lrow{margin-bottom:0;}
+.prow .pair{margin-top:8px;}
+.prow .pair .field{margin-bottom:0;}
+.linkbtn{border:0; background:none; color:var(--accent); font-size:15px; padding:6px 2px; font-weight:600;}
 .filein{position:absolute; top:0; left:0; opacity:0; width:1px; height:1px;}
 </style>
 </head>
@@ -176,6 +182,20 @@ main{padding:12px 14px 24px;}
   </div>
 </div>
 
+<!-- Liste bearbeiten (Kategorien, Reisearten, Gruppen) -->
+<div class="sheet" id="listSheet" hidden>
+  <div class="sheet-head">
+    <button class="cancel" id="listCancel">Abbrechen</button>
+    <h3 id="listTitle">Liste</h3>
+    <button class="save" id="listSave">Sichern</button>
+  </div>
+  <div class="sheet-body">
+    <div class="hint" id="listHint"></div>
+    <div id="listRows"></div>
+    <button class="btn sec" id="listAdd">+ Eintrag hinzufügen</button>
+  </div>
+</div>
+
 <!-- Tag bearbeiten -->
 <div class="sheet" id="daySheet" hidden>
   <div class="sheet-head">
@@ -204,8 +224,11 @@ main{padding:12px 14px 24px;}
       <div class="field"><label for="setFrom">Reise von</label><input type="date" id="setFrom"></div>
       <div class="field"><label for="setTo">bis</label><input type="date" id="setTo"></div>
     </div>
-    <div class="field"><label for="setPersons">Reisende (Namen, mit Komma getrennt)</label><input type="text" id="setPersons" placeholder="z. B. Gregi, Anna"></div>
-    <div class="hint">Die Anzahl Reisender wird für Kosten «pro Person» verwendet.</div>
+    <div class="field"><label for="setSameDates">Reisedaten der Reisenden</label>
+      <select id="setSameDates"><option value="1">für alle gleich</option><option value="0">pro Person unterschiedlich</option></select></div>
+    <div class="field"><label>Reisende</label><div id="personRows"></div>
+      <button class="btn sec" id="btnAddPerson">+ Person hinzufügen</button></div>
+    <div class="hint">Bei jedem Betrag wählst du «Total (alle)» oder eine dieser Personen. Totale werden gleichmässig aufgeteilt.</div>
     <div class="pair">
       <div class="field"><label for="setINR">100 INR = CHF</label><input type="text" inputmode="decimal" id="setINR" placeholder="z. B. 0,95"></div>
       <div class="field"><label for="setEUR">1 EUR = CHF</label><input type="text" inputmode="decimal" id="setEUR" placeholder="z. B. 0,94"></div>
@@ -213,6 +236,13 @@ main{padding:12px 14px 24px;}
     <div class="hint">Kurse selbst eintragen (z. B. aus der Bank-App). Die App ist offline und ruft keine Kurse ab.</div>
 
     <div class="card" style="margin-top:18px">
+      <h2>Listen bearbeiten</h2>
+      <button class="btn sec" data-list="expenseCats">Kategorien Tagesausgaben</button>
+      <button class="btn sec" data-list="transportTypes">Reisearten (Zug, Bus …)</button>
+      <button class="btn sec" data-list="checkGroups">Gruppen der Checkliste</button>
+    </div>
+
+    <div class="card">
       <h2>Datensicherung</h2>
       <div class="small muted" id="backupInfo">Noch keine Sicherung</div>
       <button class="btn" id="btnExport">Backup exportieren</button>
@@ -269,7 +299,16 @@ function parseNum(s){
 
 /* ---------- Daten ---------- */
 const KEYS = ['settings', 'days', 'flights', 'stays', 'transports', 'expenses', 'checklist'];
-const createSettings = () => ({title:'Indienreise', from:'', to:'', persons:[], rates:{INR100:null, EUR:null}, lastBackup:''});
+const createSettings = () => ({title:'Indienreise', from:'', to:'', persons:[], rates:{INR100:null, EUR:null}, lastBackup:'',
+  sameDates:true, personDates:{}, expenseCats:null, transportTypes:null, checkGroups:null});
+function normalizeSettings(v){
+  const st = Object.assign(createSettings(), v || {});
+  st.rates = Object.assign({INR100:null, EUR:null}, (v && v.rates) || {});
+  if (!Array.isArray(st.persons)) st.persons = [];
+  if (!st.personDates || typeof st.personDates !== 'object') st.personDates = {};
+  if (st.sameDates !== false) st.sameDates = true;
+  return st;
+}
 const S = {settings:createSettings(), days:{}, flights:[], stays:[], transports:[], expenses:[], checklist:[]};
 
 const CHECK_TEMPLATE = {
@@ -325,36 +364,45 @@ function templateChecklist(){
 }
 
 const CUR_OPTS = [['CHF', 'CHF'], ['INR', 'INR (Rupien)'], ['EUR', 'EUR']];
-const MODE_OPTS = [['total', 'Total für alle'], ['pp', 'pro Person']];
 const COST_FIELDS = [
   {k:'amount', l:'Betrag', t:'decimal', pair:'a'}, {k:'currency', l:'Währung', t:'select', opts:CUR_OPTS, pair:'a'},
-  {k:'mode', l:'Betrag gilt', t:'select', opts:MODE_OPTS}
+  {k:'mode', l:'Betrag gilt für', t:'select', opts:'modes'}
 ];
 const EXP_CATS = ['Essen & Trinken', 'Eintritte & Touren', 'Lokaler Transport', 'Shopping', 'Trinkgeld', 'Gesundheit', 'Sonstiges'];
 const TRANS_TYPES = ['Zug', 'Bus', 'Inlandflug', 'Taxi / Rikscha', 'Auto mit Fahrer', 'Boot / Fähre', 'Sonstiges'];
+const expenseCats = () => Array.isArray(S.settings.expenseCats) ? S.settings.expenseCats : EXP_CATS;
+const transportTypes = () => Array.isArray(S.settings.transportTypes) ? S.settings.transportTypes : TRANS_TYPES;
+/* Auswahl «Betrag gilt für»: Total oder eine erfasste Person; alter Wert 'pp' (v1) bleibt lesbar */
+function modeOpts(cur){
+  const o = [['total', 'Total (alle Reisenden)']].concat(S.settings.persons.map(p => ['p:' + p, p]));
+  if (cur === 'pp') o.push(['pp', 'pro Person (alt)']);
+  else if (cur && cur.indexOf('p:') === 0 && S.settings.persons.indexOf(cur.slice(2)) < 0) o.push([cur, cur.slice(2) + ' (nicht mehr erfasst)']);
+  return o;
+}
+const withCurrent = (list, cur) => (cur && list.indexOf(cur) < 0 ? list.concat([cur]) : list).map(x => [x, x]);
 
 const TYPES = {
-  flight: {label:'Flug', store:'flights', icon:'✈️', defaults:{currency:'CHF', mode:'pp', paid:false},
+  flight: {label:'Flug', store:'flights', icon:'✈️', defaults:{currency:'CHF', mode:'total'},
     fields:[{k:'date', l:'Abflug Datum', t:'date', pair:'d'}, {k:'time', l:'Zeit', t:'time', pair:'d'},
       {k:'from', l:'Von', t:'text', ph:'z. B. Zürich ZRH', pair:'r'}, {k:'to', l:'Nach', t:'text', ph:'z. B. Delhi DEL', pair:'r'},
       {k:'arrDate', l:'Ankunft Datum', t:'date', pair:'e'}, {k:'arrTime', l:'Zeit', t:'time', pair:'e'},
       {k:'airline', l:'Airline', t:'text', pair:'f'}, {k:'flightNo', l:'Flugnummer', t:'text', pair:'f'},
-      {k:'bookingNo', l:'Buchungsnummer', t:'text'}].concat(COST_FIELDS, [{k:'paid', l:'Bezahlt', t:'cb'}, {k:'notes', l:'Notizen', t:'textarea'}])},
-  stay: {label:'Unterkunft', store:'stays', icon:'🏨', defaults:{currency:'CHF', mode:'total', paid:false},
+      {k:'bookingNo', l:'Buchungsnummer', t:'text'}].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}])},
+  stay: {label:'Unterkunft', store:'stays', icon:'🏨', defaults:{currency:'CHF', mode:'total'},
     fields:[{k:'name', l:'Name', t:'text', ph:'z. B. Hotel Pearl Palace'}, {k:'place', l:'Ort', t:'text', ph:'z. B. Jaipur'},
       {k:'checkIn', l:'Check-in', t:'date', pair:'d'}, {k:'checkOut', l:'Check-out', t:'date', pair:'d'},
       {k:'address', l:'Adresse', t:'text'}, {k:'phone', l:'Telefon', t:'text', pair:'p'}, {k:'bookingNo', l:'Buchungsnummer', t:'text', pair:'p'}
-    ].concat(COST_FIELDS, [{k:'paid', l:'Bezahlt', t:'cb'}, {k:'notes', l:'Notizen', t:'textarea'}])},
-  transport: {label:'Reise', store:'transports', icon:'🚆', defaults:{type:'Zug', currency:'INR', mode:'pp', paid:false},
-    fields:[{k:'type', l:'Art', t:'select', opts:TRANS_TYPES.map(x => [x, x])},
+    ].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}])},
+  transport: {label:'Reise', store:'transports', icon:'🚆', defaults:{type:'Zug', currency:'INR', mode:'total'},
+    fields:[{k:'type', l:'Art', t:'select', opts:'transportTypes'},
       {k:'from', l:'Von', t:'text', pair:'r'}, {k:'to', l:'Nach', t:'text', pair:'r'},
       {k:'date', l:'Datum', t:'date', pair:'d'}, {k:'time', l:'Abfahrt', t:'time', pair:'d'},
-      {k:'bookingNo', l:'Buchungs-/Zugnummer', t:'text'}].concat(COST_FIELDS, [{k:'paid', l:'Bezahlt', t:'cb'}, {k:'notes', l:'Notizen', t:'textarea'}])},
+      {k:'bookingNo', l:'Buchungs-/Zugnummer', t:'text'}].concat(COST_FIELDS, [{k:'notes', l:'Notizen', t:'textarea'}])},
   expense: {label:'Tagesausgabe', store:'expenses', icon:'💰', defaults:{category:'Essen & Trinken', currency:'INR', mode:'total'},
-    fields:[{k:'date', l:'Datum', t:'date'}, {k:'category', l:'Kategorie', t:'select', opts:EXP_CATS.map(x => [x, x])},
+    fields:[{k:'date', l:'Datum', t:'date'}, {k:'category', l:'Kategorie', t:'select', opts:'expenseCats'},
       {k:'desc', l:'Beschreibung', t:'text', ph:'z. B. Abendessen'}].concat(COST_FIELDS)},
   check: {label:'Checklisten-Punkt', store:'checklist', defaults:{done:false},
-    fields:[{k:'text', l:'Text', t:'text'}, {k:'group', l:'Gruppe', t:'select', opts:[]}]}
+    fields:[{k:'group', l:'Gruppe', t:'select', opts:'checkGroups'}, {k:'text', l:'Text', t:'text'}]}
 };
 const ICONS = {flight:'✈️', stay:'🏨', transport:'🚆', expense:'💰'};
 
@@ -363,9 +411,7 @@ async function loadAll(){
   KEYS.forEach((k, i) => {
     const v = vals[i];
     if (k === 'settings'){
-      S.settings = Object.assign(createSettings(), v || {});
-      S.settings.rates = Object.assign({INR100:null, EUR:null}, (v && v.rates) || {});
-      if (!Array.isArray(S.settings.persons)) S.settings.persons = [];
+      S.settings = normalizeSettings(v);
     } else if (k === 'days') S.days = (v && typeof v === 'object') ? v : {};
     else if (k === 'checklist') S.checklist = Array.isArray(v) ? v : null;
     else S[k] = Array.isArray(v) ? v : [];
@@ -388,22 +434,36 @@ function chf(item){
   const r = rateOf(item.currency); if (r == null) return null;
   return item.amount * r * (item.mode === 'pp' ? personCount() : 1);
 }
+/* Person, der ein Betrag allein gehört (sonst null = wird auf alle aufgeteilt) */
+function ownerOf(item){
+  const m = item.mode || '';
+  if (m.indexOf('p:') === 0){ const n = m.slice(2); if (S.settings.persons.indexOf(n) >= 0) return n; }
+  return null;
+}
+function modeLabel(item){
+  const m = item.mode || 'total';
+  if (m === 'pp') return 'pro Person';
+  if (m.indexOf('p:') === 0) return m.slice(2);
+  return S.settings.persons.length > 1 ? 'alle' : '';
+}
 function amountLabel(item){
   if (item.amount == null || item.amount === '') return '<span class="muted">–</span>';
-  const v = chf(item);
-  const orig = item.currency !== 'CHF' ? '<div class="s">' + esc(item.currency) + ' ' + fmtNum(item.amount) + (item.mode === 'pp' ? ' p. P.' : '') + '</div>'
-    : (item.mode === 'pp' ? '<div class="s">p. P. ' + fmtNum(item.amount) + '</div>' : '');
-  return (v == null ? '<span style="color:var(--red)">Kurs fehlt</span>' : fmtMoney(v)) + orig;
+  const v = chf(item), ml = modeLabel(item);
+  const sub = [item.currency !== 'CHF' ? esc(item.currency) + ' ' + fmtNum(item.amount) + (item.mode === 'pp' ? ' p. P.' : '') : '', esc(ml)].filter(Boolean).join(' · ');
+  return (v == null ? '<span style="color:var(--red)">Kurs fehlt</span>' : fmtMoney(v)) + (sub ? '<div class="s">' + sub + '</div>' : '');
 }
 function costSummary(){
   const cats = [['flights', 'Flüge'], ['stays', 'Unterkünfte'], ['transports', 'Reisen'], ['expenses', 'Tagesausgaben']];
-  let total = 0, paid = 0, missing = 0;
+  const persons = S.settings.persons, own = {};
+  persons.forEach(p => { own[p] = 0; });
+  let total = 0, shared = 0, missing = 0;
   const rows = cats.map(([k, l]) => {
     let sum = 0;
-    S[k].forEach(it => { const v = chf(it); if (v == null){ missing++; return; } sum += v; if (k === 'expenses' || it.paid) paid += v; });
+    S[k].forEach(it => { const v = chf(it); if (v == null){ missing++; return; } sum += v; const o = ownerOf(it); if (o) own[o] += v; else shared += v; });
     total += sum; return {k, l, sum};
   });
-  return {rows, total, paid, open:total - paid, missing};
+  const perPerson = persons.map(p => ({name:p, own:own[p], share:shared / persons.length, total:own[p] + shared / persons.length}));
+  return {rows, total, shared, perPerson, missing};
 }
 
 /* ---------- Ereignisse pro Tag ---------- */
@@ -465,7 +525,7 @@ function renderOverview(){
   // Kosten
   const c = costSummary();
   h += '<div class="card" data-action="tab-costs"><h2>Kosten</h2><div class="big">' + fmtMoney(c.total) + '</div>' +
-    '<div class="muted small">' + (personCount() > 1 ? fmtMoney(c.total / personCount()) + ' pro Person · ' : '') + 'offen ' + fmtMoney(c.open) + '</div>' +
+    (c.perPerson.length > 1 ? '<div class="muted small">' + c.perPerson.map(x => esc(x.name) + ' ' + fmtMoney(x.total)).join(' · ') + '</div>' : '') +
     (c.missing ? '<div class="small" style="color:var(--red);margin-top:4px">' + c.missing + ' Betrag/Beträge ohne Wechselkurs</div>' : '') + '</div>';
   // Checkliste
   const done = S.checklist.filter(x => x.done).length, all = S.checklist.length;
@@ -474,6 +534,16 @@ function renderOverview(){
   $('page-overview').innerHTML = h;
 }
 
+function presentOn(d){
+  const st = S.settings;
+  if (st.sameDates || !st.persons.length) return null;
+  return st.persons.filter(n => { const pd = st.personDates[n]; return !pd || !pd.from || !pd.to || (pd.from <= d && d <= pd.to); });
+}
+function presenceHtml(d){
+  const p = presentOn(d);
+  if (!p || p.length === S.settings.persons.length) return '';
+  return '<div class="dd">👤 ' + (p.length ? esc(p.join(', ')) : 'niemand unterwegs') + '</div>';
+}
 function renderPlan(){
   const days = tripDays(), t = todayISO();
   if (!days.length){ $('page-plan').innerHTML = '<div class="card"><div>Der Reiseplan entsteht automatisch aus dem Reisezeitraum.</div><button class="btn" data-action="settings">Reisedaten eintragen</button></div>'; return; }
@@ -483,7 +553,7 @@ function renderPlan(){
     const exp = S.expenses.filter(e => e.date === d); let es = 0, miss = false;
     exp.forEach(e => { const v = chf(e); if (v == null) miss = true; else es += v; });
     h += '<div class="day' + (d === t ? ' today' : '') + '" data-day="' + d + '">' +
-      '<div class="dh"><span class="dn">Tag ' + (i + 1) + '</span><span class="dd">' + fmtDay(d) + '</span></div>' +
+      '<div class="dh"><span class="dn">Tag ' + (i + 1) + '</span><span class="dd">' + fmtDay(d) + '</span></div>' + presenceHtml(d) +
       '<div class="place' + (info.place ? '' : ' none') + '">' + esc(info.place || 'Ort eintragen') + '</div>' +
       (info.notes ? '<div class="notes">' + esc(info.notes) + '</div>' : '') +
       ev.map(e => '<div class="ev"><span>' + ICONS[e.type] + '</span><span>' + esc(e.text) + '</span></div>').join('') +
@@ -509,7 +579,7 @@ function bookingRow(type, it){
   else { t = it.type + (it.from || it.to ? ': ' + [it.from, it.to].filter(Boolean).join(' → ') : ''); s = fmtDay(it.date) + (it.time ? ' ' + it.time : ''); }
   return '<div class="item" data-type="' + type + '" data-id="' + it.id + '"><span class="ic">' + ICONS[type] + '</span>' +
     '<div class="main"><div class="t">' + esc(t) + '</div><div class="s">' + esc(s || 'ohne Datum') + '</div></div>' +
-    '<div class="amt">' + amountLabel(it) + '<div><span class="badge ' + (it.paid ? 'paid">bezahlt' : 'open">offen') + '</span></div></div></div>';
+    '<div class="amt">' + amountLabel(it) + '</div></div>';
 }
 function renderBookings(){
   document.querySelectorAll('#bookSeg button').forEach(b => b.classList.toggle('active', b.dataset.seg === currentSeg));
@@ -524,15 +594,16 @@ function renderBookings(){
 }
 
 function renderCosts(){
-  const c = costSummary(), pc = personCount(), days = tripDays().length;
+  const c = costSummary(), days = tripDays().length;
   let h = '';
   if (c.missing) h += '<div class="warn">' + c.missing + ' Betrag/Beträge in Fremdwährung ohne Kurs. <u data-action="settings">Kurs eintragen</u></div>';
   h += '<div class="card"><h2>Gesamtkosten</h2><div class="big">' + fmtMoney(c.total) + '</div>' +
-    '<div class="row"><span>Reisende</span><span>' + pc + (S.settings.persons.length ? ' (' + esc(S.settings.persons.join(', ')) + ')' : '') + '</span></div>' +
-    '<div class="row"><span>pro Person</span><b>' + fmtMoney(c.total / pc) + '</b></div>' +
     (days ? '<div class="row"><span>pro Tag</span><span>' + fmtMoney(c.total / days) + '</span></div>' : '') +
-    '<div class="row"><span>bezahlt</span><span style="color:var(--green)">' + fmtMoney(c.paid) + '</span></div>' +
-    '<div class="row"><span>offen</span><span style="color:var(--accent)">' + fmtMoney(c.open) + '</span></div></div>';
+    (c.perPerson.length ? '<div class="row"><span>gemeinsam (Total)</span><span>' + fmtMoney(c.shared) + '</span></div>' : '') + '</div>';
+  if (c.perPerson.length){
+    h += '<div class="card"><h2>Pro Person</h2>' + c.perPerson.map(x => '<div class="row"><span>' + esc(x.name) +
+      '<div class="small muted">eigene ' + fmtMoney(x.own) + ' + Anteil ' + fmtMoney(x.share) + '</div></span><b>' + fmtMoney(x.total) + '</b></div>').join('') + '</div>';
+  } else h += '<div class="hint">Unter ⚙︎ Reisende erfassen, um Beträge einzelnen Personen zuzuordnen.</div>';
   const max = Math.max(1, ...c.rows.map(r => r.sum));
   h += '<div class="card"><h2>Nach Kategorie</h2>' + c.rows.map(r => '<div style="padding:6px 0"><div class="row" style="padding:0"><span>' + r.l + '</span><span>' + fmtMoney(r.sum) + '</span></div><div class="bar"><div style="width:' + (r.sum / max * 100) + '%"></div></div></div>').join('') + '</div>';
   // Tagesausgaben nach Kategorie
@@ -540,7 +611,7 @@ function renderCosts(){
   const cats = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]);
   if (cats.length) h += '<div class="card"><h2>Tagesausgaben</h2>' + cats.map(k => '<div class="row"><span>' + esc(k) + '</span><span>' + fmtMoney(byCat[k]) + '</span></div>').join('') + '</div>';
   // Liste nach Datum
-  h += '<div class="grouph">Tagesausgaben erfassen</div>';
+  h += '<div class="row" style="padding:12px 4px 4px"><span class="grouph" style="margin:0">Tagesausgaben erfassen</span><button class="linkbtn" data-list="expenseCats">Kategorien bearbeiten</button></div>';
   if (!S.expenses.length) h += '<div class="list"><div class="empty">Noch keine Tagesausgaben.<br>Mit <b>+</b> hinzufügen (Essen, Eintritte, Rikscha …).</div></div>';
   else {
     const groups = {}; S.expenses.forEach(e => (groups[e.date || ''] = groups[e.date || ''] || []).push(e));
@@ -554,14 +625,15 @@ function renderCosts(){
 }
 
 function checkGroups(){
-  const g = Object.keys(CHECK_TEMPLATE);
+  const g = Array.isArray(S.settings.checkGroups) ? S.settings.checkGroups.slice() : Object.keys(CHECK_TEMPLATE);
   S.checklist.forEach(x => { if (x.group && g.indexOf(x.group) < 0) g.push(x.group); });
   return g;
 }
 function renderChecklist(){
   const done = S.checklist.filter(x => x.done).length, all = S.checklist.length;
   let h = '<div class="card"><div class="row" style="padding:0"><span><b>' + done + '</b> von ' + all + ' erledigt</span><span class="muted small">' + (all ? Math.round(done / all * 100) : 0) + ' %</span></div><div class="bar"><div style="width:' + (all ? done / all * 100 : 0) + '%;background:var(--green)"></div></div></div>';
-  h += '<div class="hint">Vorlage zum Anpassen. Einreise- und Gesundheitsregeln vor der Reise bei den offiziellen Stellen prüfen. Text antippen zum Bearbeiten.</div>';
+  h += '<div class="hint">Vorlage zum Anpassen. Einreise- und Gesundheitsregeln vor der Reise bei den offiziellen Stellen prüfen. Text antippen zum Bearbeiten.</div>' +
+    '<button class="linkbtn" data-list="checkGroups">Gruppen bearbeiten</button>';
   checkGroups().forEach(g => {
     const items = S.checklist.filter(x => (x.group || 'Sonstiges') === g); if (!items.length) return;
     h += '<div class="grouph">' + esc(g) + ' · ' + items.filter(x => x.done).length + '/' + items.length + '</div><div class="list">' +
@@ -633,7 +705,8 @@ function fieldHtml(f, v){
   if (f.t === 'select') inp = '<select id="' + id + '">' + f.opts.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
   else if (f.t === 'textarea') inp = '<textarea id="' + id + '">' + esc(v) + '</textarea>';
   else if (f.t === 'decimal') inp = '<input type="text" inputmode="decimal" id="' + id + '" value="' + esc(v == null ? '' : String(v).replace('.', ',')) + '" placeholder="0,00">';
-  else inp = '<input type="' + f.t + '" id="' + id + '" value="' + esc(v) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + '>';
+  else inp = '<input type="' + f.t + '" id="' + id + '" value="' + esc(v) + '"' + (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') +
+    (f.min ? ' min="' + f.min + '"' : '') + (f.max ? ' max="' + f.max + '"' : '') + '>';
   return '<div class="field"><label for="' + id + '">' + esc(f.l) + '</label>' + inp + '</div>';
 }
 function formHtml(fields, item){
@@ -645,20 +718,32 @@ function formHtml(fields, item){
   }
   return h;
 }
+function optsFor(f, cur){
+  if (f.opts === 'modes') return modeOpts(cur);
+  if (f.opts === 'expenseCats') return withCurrent(expenseCats(), cur);
+  if (f.opts === 'transportTypes') return withCurrent(transportTypes(), cur);
+  if (f.opts === 'checkGroups') return withCurrent(checkGroups(), cur);
+  return f.opts;
+}
 function openEdit(type, id, preset){
   const T = TYPES[type]; if (!T) return;
-  if (type === 'check') T.fields[1].opts = checkGroups().map(g => [g, g]);
   const list = S[T.store];
   let item = id ? list.find(x => x.id === id) : null;
   if (id && !item) return;
   if (!item){
     item = Object.assign({}, T.defaults || {}, preset || {});
-    if (type === 'expense' && !item.date) item.date = todayISO();
+    if (type === 'expense' && !item.date){ const t = todayISO(), st = S.settings; item.date = (st.from && st.to && (t < st.from || t > st.to)) ? st.from : t; }
     if (type === 'stay' && S.stays.length){ const last = S.stays.slice().sort((a, b) => (a.checkOut || '').localeCompare(b.checkOut || '')).pop(); if (last.checkOut) item.checkIn = last.checkOut; }
   }
-  editing = {type, id};
+  const fields = T.fields.map(f => {
+    const c = Object.assign({}, f);
+    if (typeof f.opts === 'string') c.opts = optsFor(f, item[f.k]);
+    if (type === 'expense' && f.k === 'date'){ c.min = S.settings.from; c.max = S.settings.to; }
+    return c;
+  });
+  editing = {type, id, fields};
   $('editTitle').textContent = (id ? '' : 'Neu: ') + T.label;
-  $('editForm').innerHTML = formHtml(T.fields, item);
+  $('editForm').innerHTML = formHtml(fields, item);
   $('editDelete').hidden = !id;
   openSheet('editSheet');
 }
@@ -666,13 +751,18 @@ $('editCancel').addEventListener('click', () => closeSheet('editSheet'));
 $('editSave').addEventListener('click', async () => {
   if (!editing) return;
   const T = TYPES[editing.type], vals = {};
-  for (const f of T.fields){
+  for (const f of editing.fields){
     const el = $('f_' + f.k);
     if (f.t === 'cb') vals[f.k] = el.checked;
     else if (f.t === 'decimal'){ const n = parseNum(el.value); if (Number.isNaN(n)){ alert(f.l + ': ungültige Zahl'); return; } vals[f.k] = n; }
     else vals[f.k] = el.value.trim();
   }
   if (editing.type === 'check' && !vals.text){ alert('Bitte Text eingeben'); return; }
+  if (editing.type === 'expense'){
+    const st = S.settings;
+    if (!vals.date){ alert('Bitte ein Datum wählen'); return; }
+    if (st.from && st.to && (vals.date < st.from || vals.date > st.to)){ alert('Das Datum muss innerhalb der Reise liegen (' + fmtDate(st.from) + ' – ' + fmtDate(st.to) + ').'); return; }
+  }
   if (editing.type === 'stay' && vals.checkIn && vals.checkOut && vals.checkOut < vals.checkIn){ alert('Check-out liegt vor dem Check-in'); return; }
   const list = S[T.store];
   if (editing.id){ const it = list.find(x => x.id === editing.id); Object.assign(it, vals); }
@@ -715,34 +805,141 @@ $('daySave').addEventListener('click', async () => {
 $('dayAddExpense').addEventListener('click', () => openEdit('expense', null, {date:currentDay}));
 
 /* ---------- Einstellungen ---------- */
+let pDraft = [];
 function openSettings(){
   const st = S.settings;
   $('setTitle').value = st.title || ''; $('setFrom').value = st.from || ''; $('setTo').value = st.to || '';
-  $('setPersons').value = st.persons.join(', ');
+  $('setSameDates').value = st.sameDates ? '1' : '0';
+  pDraft = st.persons.map(n => { const d = st.personDates[n] || {}; return {orig:n, name:n, from:d.from || '', to:d.to || ''}; });
+  renderPersonRows();
   $('setINR').value = st.rates.INR100 != null ? String(st.rates.INR100).replace('.', ',') : '';
   $('setEUR').value = st.rates.EUR != null ? String(st.rates.EUR).replace('.', ',') : '';
   renderBackupInfo(); openSheet('settingsSheet');
 }
+function syncPersonDraft(){
+  document.querySelectorAll('#personRows .prow').forEach((r, i) => {
+    const d = pDraft[i]; if (!d) return;
+    d.name = r.querySelector('.p-name').value.trim();
+    const f = r.querySelector('.p-from'), t = r.querySelector('.p-to');
+    if (f){ d.from = f.value; d.to = t.value; }
+  });
+}
+function renderPersonRows(){
+  const diff = $('setSameDates').value === '0', from = $('setFrom').value, to = $('setTo').value;
+  if (diff) pDraft.forEach(d => { if (!d.from) d.from = from; if (!d.to) d.to = to; });
+  $('personRows').innerHTML = pDraft.length ? pDraft.map((d, i) => '<div class="prow"><div class="lrow"><input type="text" class="p-name" value="' + esc(d.name) + '" placeholder="Name">' +
+    '<button class="delbtn" data-pdel="' + i + '" aria-label="Entfernen">✕</button></div>' +
+    (diff ? '<div class="pair"><div class="field"><label>von</label><input type="date" class="p-from" value="' + esc(d.from) + '"></div>' +
+      '<div class="field"><label>bis</label><input type="date" class="p-to" value="' + esc(d.to) + '"></div></div>' : '') + '</div>').join('')
+    : '<div class="hint">Noch keine Reisenden erfasst.</div>';
+}
+$('setSameDates').addEventListener('change', () => { syncPersonDraft(); renderPersonRows(); });
+$('btnAddPerson').addEventListener('click', () => {
+  syncPersonDraft(); pDraft.push({orig:null, name:'', from:'', to:''}); renderPersonRows();
+  const inputs = document.querySelectorAll('#personRows .p-name'); inputs[inputs.length - 1].focus();
+});
+$('personRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-pdel]'); if (!b) return;
+  syncPersonDraft(); pDraft.splice(Number(b.dataset.pdel), 1); renderPersonRows();
+});
 function renderBackupInfo(){
   const lb = S.settings.lastBackup;
   $('backupInfo').textContent = lb ? 'Letzte Sicherung: ' + new Date(lb).toLocaleString('de-CH', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'}) : 'Noch keine Sicherung';
 }
+const COST_STORES = ['flights', 'stays', 'transports', 'expenses'];
 $('btnSettings').addEventListener('click', openSettings);
 $('setCancel').addEventListener('click', () => closeSheet('settingsSheet'));
 $('setSave').addEventListener('click', async () => {
-  const from = $('setFrom').value, to = $('setTo').value;
+  syncPersonDraft();
+  let from = $('setFrom').value, to = $('setTo').value;
+  const same = $('setSameDates').value === '1';
   if (from && to && to < from){ alert('Das Enddatum liegt vor dem Startdatum.'); return; }
   const inr = parseNum($('setINR').value), eur = parseNum($('setEUR').value);
   if (Number.isNaN(inr) || Number.isNaN(eur)){ alert('Wechselkurs: ungültige Zahl'); return; }
-  Object.assign(S.settings, {title:$('setTitle').value.trim() || 'Indienreise', from, to,
-    persons:$('setPersons').value.split(/[,;\n]/).map(x => x.trim()).filter(Boolean), rates:{INR100:inr, EUR:eur}});
+  const rows = pDraft.filter(d => d.name);
+  const names = rows.map(d => d.name);
+  if (new Set(names.map(n => n.toLowerCase())).size !== names.length){ alert('Jeder Name darf nur einmal vorkommen.'); return; }
+  if (!same){
+    for (const d of rows){
+      if (!d.from || !d.to){ alert('Bitte für ' + d.name + ' beide Reisedaten wählen.'); return; }
+      if (d.to < d.from){ alert('Bei ' + d.name + ' liegt das Enddatum vor dem Startdatum.'); return; }
+      if (!from || d.from < from) from = d.from;
+      if (!to || d.to > to) to = d.to;
+    }
+  }
+  // Umbenennen und Entfernen auf Beträge übertragen
+  const renames = {}; rows.forEach(d => { if (d.orig && d.orig !== d.name) renames[d.orig] = d.name; });
+  const kept = rows.map(d => d.orig).filter(Boolean);
+  const removed = S.settings.persons.filter(n => kept.indexOf(n) < 0);
+  let affected = 0;
+  COST_STORES.forEach(k => S[k].forEach(it => { if (it.mode && removed.indexOf(it.mode.slice(2)) >= 0 && it.mode.indexOf('p:') === 0) affected++; }));
+  if (affected && !confirm(affected + ' Betrag/Beträge von ' + removed.join(', ') + ' werden auf «Total (alle)» umgestellt. Fortfahren?')) return;
+  const changed = new Set();
+  COST_STORES.forEach(k => S[k].forEach(it => {
+    if (!it.mode || it.mode.indexOf('p:') !== 0) return;
+    const n = it.mode.slice(2);
+    if (renames[n]){ it.mode = 'p:' + renames[n]; changed.add(k); }
+    else if (removed.indexOf(n) >= 0){ it.mode = 'total'; changed.add(k); }
+  }));
+  const personDates = {};
+  rows.forEach(d => { personDates[d.name] = same ? (S.settings.personDates[d.orig] || {from:d.from, to:d.to}) : {from:d.from, to:d.to}; });
+  Object.assign(S.settings, {title:$('setTitle').value.trim() || 'Indienreise', from, to, sameDates:same,
+    persons:names, personDates, rates:{INR100:inr, EUR:eur}});
+  for (const k of changed) await save(k);
   await save('settings'); closeSheet('settingsSheet'); renderAll();
+});
+
+/* ---------- Listen bearbeiten (Kategorien, Reisearten, Checklisten-Gruppen) ---------- */
+const LISTS = {
+  expenseCats: {title:'Kategorien', hint:'Umbenennen ändert auch die bestehenden Ausgaben. Gelöschte Kategorien bleiben bei bestehenden Einträgen erhalten.',
+    get:expenseCats, set:v => { S.settings.expenseCats = v; }, store:'expenses', field:'category'},
+  transportTypes: {title:'Reisearten', hint:'Umbenennen ändert auch die bestehenden Reisen. Gelöschte Arten bleiben bei bestehenden Einträgen erhalten.',
+    get:transportTypes, set:v => { S.settings.transportTypes = v; }, store:'transports', field:'type'},
+  checkGroups: {title:'Checklisten-Gruppen', hint:'Umbenennen verschiebt die Punkte mit. Wer eine Gruppe löscht, löscht auch ihre Punkte (mit Rückfrage).',
+    get:checkGroups, set:v => { S.settings.checkGroups = v; }, store:'checklist', field:'group', deleteItems:true}
+};
+let listCfg = null, lDraft = [];
+function openList(key){
+  listCfg = LISTS[key]; if (!listCfg) return;
+  lDraft = listCfg.get().map(n => ({orig:n, name:n}));
+  $('listTitle').textContent = listCfg.title; $('listHint').textContent = listCfg.hint;
+  renderListRows(); openSheet('listSheet');
+}
+function syncListDraft(){ document.querySelectorAll('#listRows .l-name').forEach((el, i) => { if (lDraft[i]) lDraft[i].name = el.value.trim(); }); }
+function renderListRows(){
+  $('listRows').innerHTML = lDraft.map((d, i) => '<div class="lrow"><input type="text" class="l-name" value="' + esc(d.name) + '">' +
+    '<button class="delbtn" data-ldel="' + i + '" aria-label="Löschen">✕</button></div>').join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-list]'); if (b) openList(b.dataset.list); });
+$('listRows').addEventListener('click', e => { const b = e.target.closest('[data-ldel]'); if (!b) return; syncListDraft(); lDraft.splice(Number(b.dataset.ldel), 1); renderListRows(); });
+$('listAdd').addEventListener('click', () => {
+  syncListDraft(); lDraft.push({orig:null, name:''}); renderListRows();
+  const inputs = document.querySelectorAll('#listRows .l-name'); inputs[inputs.length - 1].focus();
+});
+$('listCancel').addEventListener('click', () => closeSheet('listSheet'));
+$('listSave').addEventListener('click', async () => {
+  syncListDraft();
+  const c = listCfg, rows = lDraft.filter(d => d.name), names = rows.map(d => d.name);
+  if (!names.length){ alert('Die Liste braucht mindestens einen Eintrag.'); return; }
+  if (new Set(names.map(n => n.toLowerCase())).size !== names.length){ alert('Jeder Eintrag darf nur einmal vorkommen.'); return; }
+  const renames = {}; rows.forEach(d => { if (d.orig && d.orig !== d.name) renames[d.orig] = d.name; });
+  const kept = rows.map(d => d.orig).filter(Boolean);
+  const removed = c.get().filter(n => kept.indexOf(n) < 0);
+  if (c.deleteItems){
+    const n = S[c.store].filter(it => removed.indexOf(it[c.field]) >= 0).length;
+    if (n && !confirm('In den gelöschten Gruppen sind ' + n + ' Punkt(e). Diese werden ebenfalls gelöscht. Fortfahren?')) return;
+    S[c.store] = S[c.store].filter(it => removed.indexOf(it[c.field]) < 0);
+  }
+  S[c.store].forEach(it => { if (renames[it[c.field]]) it[c.field] = renames[it[c.field]]; });
+  c.set(names);
+  await save(c.store); await save('settings');
+  closeSheet('listSheet'); renderAll();
 });
 
 /* ---------- Backup ---------- */
 let backupFile = null;
 function prepareBackup(){
-  const data = {app:'indienreise', version:1, exported:new Date().toISOString(), data:{}};
+  const data = {app:'indienreise', version:2, exported:new Date().toISOString(), data:{}};
   KEYS.forEach(k => { data.data[k] = S[k]; });
   backupFile = new File([JSON.stringify(data, null, 1)], 'indienreise-backup-' + todayISO() + '.json', {type:'application/json'});
 }
@@ -765,7 +962,7 @@ $('importFile').addEventListener('change', async e => {
   let obj;
   try { obj = JSON.parse(await file.text()); } catch (err){ alert('Die Datei ist kein gültiges Backup.'); return; }
   if (!obj || obj.app !== 'indienreise' || !obj.data || typeof obj.version !== 'number'){ alert('Das ist kein Backup dieser App.'); return; }
-  if (obj.version > 1){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
+  if (obj.version > 2){ alert('Das Backup stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.'); return; }
   const d = obj.data, cnt = k => Array.isArray(d[k]) ? d[k].length : 0;
   const msg = 'Backup vom ' + (obj.exported ? new Date(obj.exported).toLocaleString('de-CH') : '?') + ' laden?\n\n' +
     cnt('flights') + ' Flüge, ' + cnt('stays') + ' Unterkünfte, ' + cnt('transports') + ' Reisen, ' + cnt('expenses') + ' Ausgaben, ' + cnt('checklist') + ' Checklisten-Punkte.\n\nDie aktuellen Daten auf diesem Gerät werden ersetzt.';
@@ -773,7 +970,7 @@ $('importFile').addEventListener('change', async e => {
   let skipped = 0;
   for (const k of KEYS){
     if (!(k in d)) continue;
-    if (k === 'settings'){ S.settings = Object.assign(createSettings(), d.settings || {}); S.settings.rates = Object.assign({INR100:null, EUR:null}, (d.settings && d.settings.rates) || {}); if (!Array.isArray(S.settings.persons)) S.settings.persons = []; }
+    if (k === 'settings') S.settings = normalizeSettings(d.settings);
     else if (k === 'days') S.days = (d.days && typeof d.days === 'object') ? d.days : {};
     else { const arr = Array.isArray(d[k]) ? d[k] : []; S[k] = arr.filter(x => x && typeof x === 'object' && x.id); skipped += arr.length - S[k].length; }
     await Storage.set(k, S[k]);
