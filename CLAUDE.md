@@ -34,7 +34,8 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - Beträge in Fremdwährung ohne Kurs werden nicht summiert und als «Kurs fehlt» markiert
 - Tag: ganztägig oder Vormittag/Nachmittag/Abend (`split`). Beim Wechsel auf Abschnitte werden alle drei mit Ort und Programm von «ganztägig» befüllt; zurück auf ganztägig bleiben die Abschnitte gespeichert
 - Plan-Tage werden aus from..to erzeugt; Buchungen erscheinen automatisch am Datum (Unterkünfte: Check-in, Übernachtung, Check-out)
-- Duplizieren (v5): Knopf im Formular bestehender Buchungen/Ausgaben öffnet ein neues Formular mit allen Werten (Titel «Kopie»); erst «Sichern» legt die Kopie an. Nicht für Checklisten-Punkte
+- Duplizieren (v6): Knopf im Formular bestehender Buchungen/Ausgaben legt die Kopie sofort an (direkt nach dem Original) und öffnet sie zum Anpassen (Titel «Kopie», grüner Hinweis). Nicht für Checklisten-Punkte
+- «Betrag gilt für» als Chips nebeneinander (v6)
 - Formulare generisch aus `TYPES` (Felddefinitionen) – neue Felder dort ergänzen, immer optional
 
 ## Backup
