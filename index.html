@@ -184,6 +184,7 @@ main{padding:12px 14px 24px;}
   </div>
   <div class="sheet-body">
     <div id="editForm"></div>
+    <button class="btn sec" id="editDuplicate">Duplizieren</button>
     <button class="btn danger" id="editDelete">Eintrag löschen</button>
   </div>
 </div>
@@ -787,12 +788,20 @@ function openEdit(type, id, preset){
     return c;
   });
   editing = {type, id, fields, item};
-  $('editTitle').textContent = (id ? '' : 'Neu: ') + T.label;
+  $('editTitle').textContent = (id ? '' : (preset && preset._copy ? 'Kopie: ' : 'Neu: ')) + T.label;
   $('editForm').innerHTML = formHtml(fields, item);
   $('editDelete').hidden = !id;
+  $('editDuplicate').hidden = !id || type === 'check';
   openSheet('editSheet');
 }
 $('editCancel').addEventListener('click', () => closeSheet('editSheet'));
+/* Duplizieren: neues Formular mit allen Werten des Eintrags; erst «Sichern» legt die Kopie an */
+$('editDuplicate').addEventListener('click', () => {
+  if (!editing || !editing.item) return;
+  const copy = JSON.parse(JSON.stringify(editing.item)); delete copy.id; copy._copy = true;
+  openEdit(editing.type, null, copy);
+  $('editSheet').scrollTop = 0;
+});
 $('editSave').addEventListener('click', async () => {
   if (!editing) return;
   const T = TYPES[editing.type], vals = {};
@@ -822,6 +831,7 @@ $('editSave').addEventListener('click', async () => {
   if (editing.id){ target = list.find(x => x.id === editing.id); Object.assign(target, vals); }
   else { target = Object.assign({id:uid()}, T.defaults || {}, vals); list.push(target); }
   if (target.who === undefined) delete target.who;
+  delete target._copy;
   await save(T.store);
   closeSheet('editSheet'); renderAll();
   if (!$('daySheet').hidden) renderDayEvents(currentDay);
