@@ -18,9 +18,10 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - `settings`: {title, from, to (ISO-Datum, Gesamtreise), persons: [Namen], rates: {INR100 (CHF für 100 INR), EUR (CHF für 1 EUR)}, lastBackup (ISO),
   sameDates (bool, v2), personDates: {Name: {from, to}} (v2), expenseCats / transportTypes / checkGroups: [Namen] oder null = Standard (v2)}
 - `days`: {"YYYY-MM-DD": {place, notes, split (bool, v3), parts: {am, pm, eve: {place, notes}} (v3)}}
-- `flights`: [{id, date, time, from, to, arrDate, arrTime, airline, flightNo, bookingNo, amount, currency, mode, who, notes}]
-- `stays`: [{id, name, place, checkIn, checkOut, address, phone, bookingNo, amount, currency, mode, who, notes}]
-- `transports`: [{id, type, from, to, date, time, bookingNo, amount, currency, mode, who, notes}]
+- `flights`: [{id, date, time, from, to, arrDate, arrTime, airline, flightNo, bookingNo, amount, currency, mode, who, notes, docs}]
+- `stays`: [{id, name, place, checkIn, checkOut, address, phone, bookingNo, amount, currency, mode, who, notes, docs}]
+- `transports`: [{id, type, from, to, date, time, bookingNo, amount, currency, mode, who, notes, docs}]
+- `docs` (v7, nur Buchungen): [{id, name, type, size}]; Inhalt im selben Store unter Key `doc:<id>` = {name, type, size, data: ArrayBuffer}. Fotos beim Anhängen auf 1600 px / JPEG 0.8 verkleinert. Beim Start werden nicht referenzierte `doc:`-Keys aufgeräumt
 - `expenses`: [{id, date, category, desc, amount, currency, mode, who}] (gelten immer als bezahlt)
 - `checklist`: [{id, group, text, done}] – beim ersten Start aus Vorlage CHECK_TEMPLATE
 
@@ -36,13 +37,17 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - Plan-Tage werden aus from..to erzeugt; Buchungen erscheinen automatisch am Datum (Unterkünfte: Check-in, Übernachtung, Check-out)
 - Duplizieren (v6): Knopf im Formular bestehender Buchungen/Ausgaben legt die Kopie sofort an (direkt nach dem Original) und öffnet sie zum Anpassen (Titel «Kopie», grüner Hinweis). Nicht für Checklisten-Punkte
 - «Betrag gilt für» als Chips nebeneinander (v6)
+- Zahlen immer Schweizer Stil mit Punkt: 1'234.50 (eigene Funktion fmtCH, nicht toLocaleString); Eingabe akzeptiert Punkt und Komma (v7)
+- Rechner INR ⇄ CHF (v7): Knopf 🧮 im Kopf, nutzt Kurs aus Einstellungen
+- Dokumente: im Formular anhängen/ansehen/entfernen; Entfernen wird erst beim Sichern endgültig, Abbrechen verwirft neu angehängte; Duplizieren kopiert Dokumente mit; Löschen eines Eintrags löscht seine Dokumente
+- Export (v7): Plan als PDF oder PNG, Checkliste als PDF. Seiten werden auf Canvas gezeichnet (A4 1240×1754 px), PDF = JPEG-Seiten (eigener Mini-PDF-Writer), Ausgabe übers Teilen-Menü (synchron im Tipp-Handler), sonst Download. Bild max. ca. 12'900 px hoch (iOS-Canvas-Grenze), sonst Hinweis auf PDF
 - Formulare generisch aus `TYPES` (Felddefinitionen) – neue Felder dort ergänzen, immer optional
 
 ## Backup
-JSON `{app:'indienreise', version:3, exported, data:{<alle Keys>}}` (v1–v3 importierbar), Export übers Teilen-Menü, Import ersetzt nach Rückfrage. Erinnerung auf Übersicht, wenn letzte Sicherung > 14 Tage.
+JSON `{app:'indienreise', version:4, exported, data:{<alle Keys>}, docs?:{id:{name,type,size,data(Base64)}}}` (v1–v4 importierbar). Zwei Knöpfe: ohne Dokumente (sofort bereit) und mit Dokumenten (wird beim Öffnen der Einstellungen vorbereitet). Export übers Teilen-Menü, Import ersetzt nach Rückfrage. Erinnerung auf Übersicht, wenn letzte Sicherung > 14 Tage.
 
 ## Bewusst nicht enthalten
-Sync zwischen Geräten, Push, Live-Wechselkurse (alle brauchen Server/Netz).
+Sync zwischen Geräten, Push, Live-Wechselkurse (alle brauchen Server/Netz). window.print() für PDF (in der Homescreen-App unzuverlässig).
 - «bezahlt»-Checkbox und Bezahlt/Offen-Auswertung (v2 entfernt, auf Wunsch). Altes Feld `paid` kann in Daten noch vorkommen, wird ignoriert. Nicht wieder einbauen.
 - «pro Person» als Auswahl bei Beträgen (ersetzt, seit v4 Häkchen pro Reisender).
 
