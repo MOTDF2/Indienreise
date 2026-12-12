@@ -17,7 +17,7 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 ## Datenmodell (IndexedDB `indienreise-db`, Store `kv`) – Namen nie ändern
 - `settings`: {title, from, to (ISO-Datum, Gesamtreise), persons: [Namen], rates: {INR100 (CHF für 100 INR), EUR (CHF für 1 EUR)}, lastBackup (ISO),
   sameDates (bool, v2), personDates: {Name: {from, to}} (v2), expenseCats / transportTypes / checkGroups: [Namen] oder null = Standard (v2)}
-- `days`: {"YYYY-MM-DD": {place, notes}}
+- `days`: {"YYYY-MM-DD": {place, notes, split (bool, v3), parts: {am, pm, eve: {place, notes}} (v3)}}
 - `flights`: [{id, date, time, from, to, arrDate, arrTime, airline, flightNo, bookingNo, amount, currency, mode, notes}]
 - `stays`: [{id, name, place, checkIn, checkOut, address, phone, bookingNo, amount, currency, mode, notes}]
 - `transports`: [{id, type, from, to, date, time, bookingNo, amount, currency, mode, notes}]
@@ -32,6 +32,7 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - Tagesausgaben: Datum nur innerhalb from..to (min/max am Feld + Prüfung beim Sichern)
 - Kategorien, Reisearten, Checklisten-Gruppen sind bearbeitbar (Listen-Editor); Umbenennen zieht bestehende Einträge nach; gelöschte Kategorie/Art bleibt am Eintrag, gelöschte Gruppe löscht ihre Punkte (Rückfrage)
 - Beträge in Fremdwährung ohne Kurs werden nicht summiert und als «Kurs fehlt» markiert
+- Tag: ganztägig oder Vormittag/Nachmittag/Abend (`split`). Beim Wechsel auf Abschnitte werden alle drei mit Ort und Programm von «ganztägig» befüllt; zurück auf ganztägig bleiben die Abschnitte gespeichert
 - Plan-Tage werden aus from..to erzeugt; Buchungen erscheinen automatisch am Datum (Unterkünfte: Check-in, Übernachtung, Check-out)
 - Formulare generisch aus `TYPES` (Felddefinitionen) – neue Felder dort ergänzen, immer optional
 
@@ -42,6 +43,11 @@ JSON `{app:'indienreise', version:2, exported, data:{<alle Keys>}}` (v1 und v2 i
 Sync zwischen Geräten, Push, Live-Wechselkurse (alle brauchen Server/Netz).
 - «bezahlt»-Checkbox und Bezahlt/Offen-Auswertung (v2 entfernt, auf Wunsch). Altes Feld `paid` kann in Daten noch vorkommen, wird ignoriert. Nicht wieder einbauen.
 - «pro Person» als Auswahl bei Beträgen (v2 ersetzt durch Total oder einzelne Person).
+
+## iOS-Erkenntnisse
+- Mehrere Sheets übereinander: z-index beim Öffnen hochzählen (openSheet), sonst verdeckt ein früher im DOM stehendes Sheet das neue (v3-Fix: Listen aus Einstellungen, Formular aus Tag-Sheet)
+- Reflow nach Tastatur (fixFixedLayoutAfterKeyboard) nicht bei offenem Sheet und erst nach 400 ms, sonst können Tipps verloren gehen
+- Tippbare Nicht-Buttons brauchen cursor:pointer
 
 ## Offene Punkte
 - iOS-Standalone-Verhalten noch nicht auf echtem Gerät geprüft
