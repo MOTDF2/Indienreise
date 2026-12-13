@@ -145,8 +145,19 @@ main{padding:12px 14px 24px;}
 .toolbar .btn{margin-top:0; padding:10px; font-size:15px;}
 .doclist .item{padding:10px 12px;}
 .docthumb{width:44px; height:44px; border-radius:8px; object-fit:cover; background:#EEE9E1; display:flex; align-items:center; justify-content:center; font-size:22px; flex:none;}
-#docView img{max-width:100%; border-radius:10px; display:block; margin:0 auto;}
-#docView iframe{width:100%; border:0; border-radius:10px; background:#fff;}
+.sheet.viewer{display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; background:#3A3733;}
+.sheet.viewer .sheet-head{flex:none;}
+.vbar{flex:none; display:flex; align-items:center; gap:6px; padding:8px 10px; background:var(--bg); border-bottom:1px solid var(--line);}
+.vbar button{border:0; background:var(--surface); border-radius:10px; min-width:44px; height:40px; font-size:20px; color:var(--text); box-shadow:0 1px 2px rgba(0,0,0,.08);}
+.vbar .zlabel{font-size:14px; min-width:64px;}
+.vbar .pinfo{flex:1; text-align:center; font-size:14px; color:var(--muted);}
+.vbar .vdel{background:#F6E3E0; color:var(--red); font-size:18px;}
+#docView{position:relative; flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; padding:8px 0 calc(16px + env(safe-area-inset-bottom));}
+#docInner{transform-origin:0 0; margin:0 auto; width:max-content;}
+.pg{position:relative; background:#fff; margin:0 8px 10px; box-shadow:0 2px 6px rgba(0,0,0,.35);}
+.pg canvas, .pg img{display:block; width:100%; height:100%;}
+.pg .pgload{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#999; font-size:14px;}
+.vmsg{color:#eee; text-align:center; padding:40px 20px;}
 .filein{position:absolute; top:0; left:0; opacity:0; width:1px; height:1px;}
 </style>
 </head>
@@ -219,16 +230,20 @@ main{padding:12px 14px 24px;}
 </div>
 
 <!-- Dokument ansehen -->
-<div class="sheet" id="docSheet" hidden>
+<div class="sheet viewer" id="docSheet" hidden>
   <div class="sheet-head">
     <button class="cancel" id="docClose">Schliessen</button>
     <h3 id="docTitle">Dokument</h3>
     <button class="save" id="docShare">Teilen</button>
   </div>
-  <div class="sheet-body">
-    <div id="docView"></div>
-    <button class="btn danger" id="docDelete">Dokument entfernen</button>
+  <div class="vbar">
+    <button id="zoomOut" aria-label="Verkleinern">−</button>
+    <button id="zoomFit" class="zlabel">100 %</button>
+    <button id="zoomIn" aria-label="Vergrössern">+</button>
+    <span id="pageInfo" class="pinfo"></span>
+    <button id="docDelete" class="vdel" aria-label="Dokument entfernen">🗑</button>
   </div>
+  <div id="docView"><div id="docInner"></div></div>
 </div>
 
 <!-- Export bereit (falls das Teilen-Menü einen zweiten Tipp braucht) -->
@@ -1250,27 +1265,159 @@ document.addEventListener('change', async e => {
   renderDocList();
 });
 let docOpen = null, docFileObj = null, docUrl = null;
+/* ---------- Betrachter für Bilder und PDFs: alle Seiten, Zoom mit +/− und zwei Fingern (offline, pdf.js lokal) ---------- */
+let pdfjsLib = null;
+async function loadPdfjs(){
+  if (!pdfjsLib){
+    pdfjsLib = await import('./lib/pdfjs/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = './lib/pdfjs/pdf.worker.min.mjs';
+  }
+  return pdfjsLib;
+}
+const ZMIN = 1, ZMAX = 5, MAXPIX = 10000000;          // max. Pixel pro Seiten-Canvas (iOS-Speichergrenze)
+let pv = null;   // {kind, doc, pages:[{div, ratio, canvas, z}], zoom, io, token}
+function baseWidth(){ return Math.max(200, $('docView').clientWidth - 16); }
+function closeViewer(){
+  if (pv){ if (pv.io) pv.io.disconnect(); try { if (pv.task) pv.task.destroy(); } catch (e){} pv.pages.forEach(p => { if (p.canvas){ p.canvas.width = 0; p.canvas.height = 0; } }); }
+  pv = null; $('docInner').innerHTML = ''; $('docInner').style.transform = '';
+}
+function applyZoom(z){
+  pv.zoom = Math.min(ZMAX, Math.max(ZMIN, z));
+  const w = baseWidth() * pv.zoom;
+  pv.pages.forEach(p => { p.div.style.width = w + 'px'; p.div.style.height = (w * p.ratio) + 'px'; });
+  $('zoomFit').textContent = Math.round(pv.zoom * 100) + ' %';
+  clearTimeout(pv.rt); pv.rt = setTimeout(renderVisible, 250);
+}
+async function renderPage(p){
+  if (!pv || pv.kind !== 'pdf' || p.z === pv.zoom || p.busy) return;
+  p.busy = true; const token = pv.token, z = pv.zoom;
+  try {
+    const page = await pv.doc.getPage(p.n);
+    const cssW = baseWidth() * z, dpr = window.devicePixelRatio || 1;
+    const vp1 = page.getViewport({scale:1});
+    let scale = cssW * dpr / vp1.width;
+    const px = vp1.width * scale * vp1.height * scale;
+    if (px > MAXPIX) scale *= Math.sqrt(MAXPIX / px);
+    const vp = page.getViewport({scale});
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    await page.render({canvas:c, viewport:vp}).promise;
+    if (!pv || token !== pv.token){ c.width = 0; return; }
+    if (p.canvas){ p.canvas.width = 0; p.canvas.remove(); }
+    const ld = p.div.querySelector('.pgload'); if (ld) ld.remove();
+    p.div.appendChild(c); p.canvas = c; p.z = z;
+  } catch (err){ console.error('PDF-Seite', err); }
+  finally { p.busy = false; if (pv && p.vis && p.z !== pv.zoom) renderPage(p); }
+}
+function renderVisible(){ if (pv && pv.kind === 'pdf') pv.pages.filter(p => p.vis).forEach(renderPage); }
+function updatePageInfo(){
+  if (!pv || pv.kind !== 'pdf') { $('pageInfo').textContent = ''; return; }
+  const v = $('docView'), mid = v.scrollTop + v.clientHeight / 3;
+  let n = 1; pv.pages.forEach(p => { if (p.div.offsetTop <= mid) n = p.n; });
+  $('pageInfo').textContent = 'Seite ' + n + ' / ' + pv.pages.length;
+}
+async function openViewer(rec){
+  closeViewer();
+  const inner = $('docInner'), token = Date.now();
+  $('docTitle').textContent = rec.name; $('pageInfo').textContent = '';
+  openSheet('docSheet');
+  if (/^image\//.test(rec.type)){
+    const img = new Image(); img.src = docUrl;
+    await new Promise(r => { img.onload = r; img.onerror = r; });
+    const div = document.createElement('div'); div.className = 'pg'; div.appendChild(img); inner.appendChild(div);
+    pv = {kind:'img', pages:[{div, ratio:(img.naturalHeight || 1) / (img.naturalWidth || 1)}], zoom:1, token};
+    applyZoom(1); return;
+  }
+  if (!/pdf/.test(rec.type)){
+    inner.innerHTML = '<div class="vmsg">' + esc(rec.name) + '<br>' + fmtSize(rec.size || 0) + '<br><br>Zum Öffnen oben auf «Teilen» tippen.</div>';
+    pv = {kind:'other', pages:[], zoom:1, token}; return;
+  }
+  inner.innerHTML = '<div class="vmsg">PDF wird geladen …</div>';
+  pv = {kind:'pdf', pages:[], zoom:1, token};
+  try {
+    const lib = await loadPdfjs();
+    const task = lib.getDocument({data:new Uint8Array(rec.data.slice(0)), standardFontDataUrl:'./lib/pdfjs/standard_fonts/', wasmUrl:'./lib/pdfjs/wasm/', isEvalSupported:false, enableScripting:false});
+    pv.task = task;
+    const doc = await task.promise;
+    if (!pv || pv.token !== token){ try { task.destroy(); } catch (e){} return; }
+    pv.doc = doc; inner.innerHTML = '';
+    for (let n = 1; n <= doc.numPages; n++){
+      const page = await doc.getPage(n), vp = page.getViewport({scale:1});
+      const div = document.createElement('div'); div.className = 'pg'; div.innerHTML = '<div class="pgload">Seite ' + n + '</div>';
+      inner.appendChild(div); pv.pages.push({n, div, ratio:vp.height / vp.width, z:0});
+    }
+    applyZoom(1);
+    pv.io = new IntersectionObserver(entries => {
+      entries.forEach(en => { const p = pv && pv.pages.find(x => x.div === en.target); if (!p) return; p.vis = en.isIntersecting;
+        if (p.vis) renderPage(p); else if (p.canvas){ p.canvas.width = 0; p.canvas.remove(); p.canvas = null; p.z = 0; } });
+    }, {root:$('docView'), rootMargin:'150% 0px'});
+    pv.pages.forEach(p => pv.io.observe(p.div));
+    updatePageInfo();
+  } catch (err){
+    console.error(err);
+    inner.innerHTML = '<div class="vmsg">Das PDF konnte nicht angezeigt werden' + (navigator.onLine ? '' : ' (Betrachter noch nicht offline gespeichert – einmal mit Internet öffnen)') + '.<br><br>Über «Teilen» lässt es sich in einer anderen App öffnen.</div>';
+  }
+}
 async function openDoc(id){
   const meta = editing && editing.docs.find(d => d.id === id); if (!meta) return;
   const rec = await Storage.get('doc:' + id);
   if (!rec){ alert('Dokument nicht gefunden.'); return; }
   docOpen = id; docFileObj = new File([rec.data], rec.name, {type:rec.type});
   if (docUrl) URL.revokeObjectURL(docUrl); docUrl = URL.createObjectURL(docFileObj);
-  $('docTitle').textContent = rec.name;
-  $('docView').innerHTML = /^image\//.test(rec.type) ? '<img src="' + docUrl + '" alt="">' :
-    /pdf/.test(rec.type) ? '<iframe src="' + docUrl + '" title="PDF"></iframe><div class="hint">Mehrseitige PDFs am besten über «Teilen» öffnen.</div>' :
-    '<div class="card">' + esc(rec.name) + '<div class="small muted">' + fmtSize(rec.size || 0) + '</div></div>';
-  openSheet('docSheet');
-  const fr = $('docView').querySelector('iframe');
-  if (fr) fr.style.height = Math.max(300, $('docSheet').clientHeight - 200) + 'px';
+  openViewer(rec);
 }
-$('docClose').addEventListener('click', () => closeSheet('docSheet'));
+$('docView').addEventListener('scroll', () => { if (pv && pv.kind === 'pdf'){ cancelAnimationFrame(pv.raf); pv.raf = requestAnimationFrame(updatePageInfo); } }, {passive:true});
+/* Zoom mit Knöpfen: Bildmitte bleibt stehen */
+function zoomTo(z, cx, cy){
+  if (!pv || !pv.pages.length) return;
+  const v = $('docView'), old = pv.zoom; z = Math.min(ZMAX, Math.max(ZMIN, z));
+  if (cx == null){ cx = v.clientWidth / 2; cy = v.clientHeight / 2; }
+  const px = v.scrollLeft + cx, py = v.scrollTop + cy, k = z / old;
+  applyZoom(z);
+  v.scrollLeft = px * k - cx; v.scrollTop = py * k - cy;
+}
+$('zoomIn').addEventListener('click', () => pv && zoomTo(pv.zoom * 1.5));
+$('zoomOut').addEventListener('click', () => pv && zoomTo(pv.zoom / 1.5));
+$('zoomFit').addEventListener('click', () => pv && zoomTo(1));
+/* Zwei-Finger-Zoom (die Seite selbst ist nicht zoombar, maximum-scale=1) */
+(function(){
+  const v = $('docView'); let pinch = null, lastTap = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  v.addEventListener('touchstart', e => {
+    if (!pv || !pv.pages.length) return;
+    if (e.touches.length === 2){
+      const r = v.getBoundingClientRect();
+      const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+      pinch = {d0:dist(e.touches), z0:pv.zoom, cx, cy, s:1, ox:v.scrollLeft + cx, oy:v.scrollTop + cy};
+      const inner = $('docInner'); inner.style.transformOrigin = (pinch.ox - inner.offsetLeft) + 'px ' + (pinch.oy - inner.offsetTop) + 'px';
+      e.preventDefault();
+    } else if (e.touches.length === 1){
+      const now = Date.now();
+      if (now - lastTap < 300){ const r = v.getBoundingClientRect(); zoomTo(pv.zoom > 1.2 ? 1 : 2.5, e.touches[0].clientX - r.left, e.touches[0].clientY - r.top); e.preventDefault(); lastTap = 0; }
+      else lastTap = now;
+    }
+  }, {passive:false});
+  v.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    pinch.s = Math.min(ZMAX / pinch.z0, Math.max(ZMIN / pinch.z0, dist(e.touches) / pinch.d0));
+    $('docInner').style.transform = 'scale(' + pinch.s + ')';
+  }, {passive:false});
+  const end = e => {
+    if (!pinch || e.touches.length >= 2) return;
+    const pz = pinch; pinch = null;
+    $('docInner').style.transform = '';
+    zoomTo(pz.z0 * pz.s, pz.cx, pz.cy);
+  };
+  v.addEventListener('touchend', end); v.addEventListener('touchcancel', end);
+})();
+window.addEventListener('resize', () => { if (pv && !$('docSheet').hidden) applyZoom(pv.zoom); });
+$('docClose').addEventListener('click', () => { closeViewer(); closeSheet('docSheet'); });
 $('docShare').addEventListener('click', () => { if (docFileObj) shareFile(docFileObj); });
 $('docDelete').addEventListener('click', () => {
   if (!editing || !docOpen || !confirm('Dokument entfernen? (wird beim Sichern des Eintrags endgültig gelöscht)')) return;
   editing.docs = editing.docs.filter(d => d.id !== docOpen);
   if (editing.addedDocs.indexOf(docOpen) >= 0){ Storage.del('doc:' + docOpen); editing.addedDocs = editing.addedDocs.filter(x => x !== docOpen); }
-  closeSheet('docSheet'); renderDocList();
+  closeViewer(); closeSheet('docSheet'); renderDocList();
 });
 
 /* ---------- Export: Seiten auf Canvas zeichnen, als PDF (JPEG-Seiten) oder Bild ---------- */

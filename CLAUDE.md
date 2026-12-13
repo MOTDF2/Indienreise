@@ -7,6 +7,7 @@ Reise-App für eine Indienreise: Zeitraum, Tagesplan, Flüge, Unterkünfte, Reis
 
 ## Dateien
 index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLAUDE.md
+- `lib/pdfjs/` (v8): pdf.js 6.5.438 legacy build (pdf.min.mjs, pdf.worker.min.mjs, standard_fonts/, wasm/), Apache-2.0, lokal eingebunden (kein CDN). Nur für den PDF-Betrachter, per `import()` erst beim Öffnen eines PDFs geladen. Eigener SW-Cache `indienreise-lib-pdfjs-<version>` (cache-first, bleibt bei App-Updates erhalten); bei pdf.js-Update Ordner ersetzen und LIB_CACHE-Namen in sw.js anpassen
 
 ## Pflichtschritte bei jeder Änderung
 1. `CACHE_NAME` in sw.js hochzählen (`indienreise-vN`); die App zeigt die Version daraus an (Einstellungen unten)
@@ -39,6 +40,7 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - «Betrag gilt für» als Chips nebeneinander (v6)
 - Zahlen immer Schweizer Stil mit Punkt: 1'234.50 (eigene Funktion fmtCH, nicht toLocaleString); Eingabe akzeptiert Punkt und Komma (v7)
 - Rechner INR ⇄ CHF (v7): Knopf 🧮 im Kopf, nutzt Kurs aus Einstellungen
+- Betrachter (v8): Bilder und PDFs im Vollbild-Sheet, alle Seiten untereinander (pdf.js, nur sichtbare Seiten gerendert, max. 10 MP pro Seite), Zoom 100–500 % mit +/−, Zwei-Finger-Zoom (eigene Touch-Logik, da maximum-scale=1) und Doppeltipp; Seitenanzeige. iframe/Browser-PDF-Anzeige ist auf iOS unbrauchbar (nur 1. Seite, kein Zoom) – nicht zurückbauen
 - Dokumente: im Formular anhängen/ansehen/entfernen; Entfernen wird erst beim Sichern endgültig, Abbrechen verwirft neu angehängte; Duplizieren kopiert Dokumente mit; Löschen eines Eintrags löscht seine Dokumente
 - Export (v7): Plan als PDF oder PNG, Checkliste als PDF. Seiten werden auf Canvas gezeichnet (A4 1240×1754 px), PDF = JPEG-Seiten (eigener Mini-PDF-Writer), Ausgabe übers Teilen-Menü (synchron im Tipp-Handler), sonst Download. Bild max. ca. 12'900 px hoch (iOS-Canvas-Grenze), sonst Hinweis auf PDF
 - Formulare generisch aus `TYPES` (Felddefinitionen) – neue Felder dort ergänzen, immer optional
