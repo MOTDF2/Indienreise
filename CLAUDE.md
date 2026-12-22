@@ -21,7 +21,7 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
   backedDocs: [Dokument-IDs im letzten vollen Backup], tplVer: 2 = e-Arrival Card in Checkliste übernommen (v9)}
 - `days`: {"YYYY-MM-DD": {place, notes, split (bool, v3), parts: {am, pm, eve: {place, notes}} (v3)}}
 - `flights`: [{id, date, time, from, to, arrDate, arrTime, airline, flightNo, bookingNo, amount, currency, mode, who, notes, docs}]
-- `stays`: [{id, name, place, checkIn, checkOut, address, phone, bookingNo, amount, currency, mode, who, notes, docs}]
+- `stays`: [{id, name, place, checkIn, checkOut, address, mapPin (v10), phone, bookingNo, amount, currency, mode, who, notes, docs}]
 - `transports`: [{id, type, from, to, date, time, arrDate, arrTime (v9), bookingNo, amount, currency, mode, who, notes, docs}]
 - `papers` (v9, Reisedokumente, Tab Buchungen › Dokumente): [{id, kind, person ('' = alle), number, validTo, phone, notes, docs}]
 - `docs` (v7, Buchungen und `papers`; neue Stores mit `docs` zwingend in `allDocIds()` ergänzen, sonst löscht `cleanupDocs` die Inhalte): [{id, name, type, size}]; Inhalt im selben Store unter Key `doc:<id>` = {name, type, size, data: ArrayBuffer}. Fotos beim Anhängen auf 1600 px / JPEG 0.8 verkleinert, hohe Screenshots (Verhältnis > 2) auf kurze Seite 1290 px / max. 12 MP (v9). Beim Start werden nicht referenzierte `doc:`-Keys aufgeräumt
@@ -44,7 +44,8 @@ index.html (alles inline), manifest.json, sw.js, icon-192.png, icon-512.png, CLA
 - Tag: ganztägig oder Vormittag/Nachmittag/Abend (`split`). Beim ersten Wechsel auf Abschnitte werden alle drei mit Ort und Programm von «ganztägig» befüllt, bestehende Abschnitte nie überschrieben (v9); zurück auf ganztägig bleiben die Abschnitte gespeichert
 - Plan-Tage werden aus from..to erzeugt; Buchungen erscheinen automatisch am Datum (Unterkünfte: Check-in, Übernachtung, Check-out)
 - Reisebeginn verschoben (v9): Rückfrage, ob das Tagesprogramm mitwandert; Tage ausserhalb des Zeitraums stehen am Ende des Plans
-- «Heute»-Karte auf der Übersicht während der Reise, Plan springt zu heute, Karten- (maps.apple.com) und Telefon-Links (v9)
+- «Heute»-Karte auf der Übersicht während der Reise, Plan springt zu heute, Karten- und Telefon-Links (v9)
+- Karten-Links (v10): `mapPin` (Link oder Koordinaten, `parsePin`) hat Vorrang und öffnet genau diesen Punkt; sonst Textsuche aus Name, Adresse, Ort (nicht doppelt) + «Indien», ausser ein Land aus `COUNTRY_RE` steht schon da. Knöpfe Apple Karten (vereinheitlichte URLs /search und /place, ab iOS 18.4) und Google Maps, bei eigenem Link nur einer
 - Nächte ohne Unterkunft (v9): erst ab der ersten erfassten Unterkunft; Nachtfahrten/-flüge (arrDate > date) zählen als belegt. Ankunftszeit ohne Datum bei Reisen: Datum wird ergänzt (Folgetag, wenn früher als die Abfahrt)
 - Duplizieren (v6; v9: fragt bei ungesicherten Änderungen): Knopf im Formular bestehender Buchungen/Ausgaben legt die Kopie sofort an (direkt nach dem Original) und öffnet sie zum Anpassen (Titel «Kopie», grüner Hinweis). Nicht für Checklisten-Punkte
 - «Betrag gilt für» als Chips nebeneinander (v6)
