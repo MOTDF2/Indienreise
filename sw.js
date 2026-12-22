@@ -1,6 +1,6 @@
 /* index.html/manifest/Navigationen network-first mit no-store, Icons cache-first.
    Bei JEDER Auslieferung CACHE_NAME hochzählen. */
-const CACHE_NAME = 'indienreise-v9';
+const CACHE_NAME = 'indienreise-v10';
 /* PDF-Betrachter (pdf.js) in eigenem Cache: bleibt bei App-Updates erhalten, nur bei neuer pdf.js-Version neu laden */
 const LIB_CACHE = 'indienreise-lib-pdfjs-6.5.438';
 const LIB_CORE = ['./lib/pdfjs/pdf.min.mjs', './lib/pdfjs/pdf.worker.min.mjs'];
